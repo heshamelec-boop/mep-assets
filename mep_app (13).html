@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#1e3a8a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>نظام إدارة المعدات — وزارة العدل</title>
+<link rel="manifest" href="data:application/json,{&quot;name&quot;:&quot;نظام إدارة المعدات&quot;,&quot;short_name&quot;:&quot;MEP&quot;,&quot;display&quot;:&quot;standalone&quot;,&quot;background_color&quot;:&quot;#1e3a8a&quot;,&quot;theme_color&quot;:&quot;#1e3a8a&quot;,&quot;start_url&quot;:&quot;.&quot;}">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  /* ── النظام اللوني الجديد (كحلي + ذهبي) ── */
+  --navy:#0A1628;--navy2:#102040;--navy3:#0D1F3C;
+  --blue:#1A3A6B;--blue2:#1E4D9B;--blue-l:#EFF6FF;--blue-d:#0A1628;
+  --gold:#C8A84B;--gold2:#E8C96B;--gold-l:#FDF6E3;
+  --green:#1A6B3C;--green-l:#DCFCE7;
+  --red:#b91c1c;--red-l:#fee2e2;
+  --amber:#b45309;--amber-l:#fef3c7;
+  --purple:#6d28d9;--purple-l:#ede9fe;
+  --teal:#0e7490;--teal-l:#cffafe;
+  --border:#E2E8F0;--bg:#F7F9FC;
+  --text:#1E293B;--text2:#64748B;
+  --card:#fff;--radius:12px;
+  --shadow:0 2px 12px rgba(10,22,40,0.08);
+  --shadow-lg:0 8px 32px rgba(10,22,40,0.12);
+  --nav-h:62px;--top-h:60px;
+}
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700;800&display=swap');
+body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);font-size:14px;direction:rtl;overflow-x:hidden}
+.hidden{display:none!important}
+
+/* ── ANIMATIONS ── */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes shimmer-bg{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes drift{0%{transform:translateX(0%) translateY(0%)}25%{transform:translateX(2%) translateY(1%)}50%{transform:translateX(0%) translateY(2%)}75%{transform:translateX(-2%) translateY(1%)}100%{transform:translateX(0%) translateY(0%)}}
+@keyframes scan{0%{left:-60%}100%{left:160%}}
+@keyframes pulse-gold{0%,100%{opacity:0.15}50%{opacity:0.35}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes skeleton-shine{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes particle-float{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(-40px) scale(0);opacity:0}}
+
+/* ── SPLASH ── */
+#splash{
+  position:fixed;inset:0;z-index:9999;color:#fff;
+  background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 50%,var(--navy3) 100%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  position:relative;overflow:hidden
+}
+#splash::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 15% 85%,rgba(200,168,75,0.12) 0%,transparent 50%),
+             radial-gradient(ellipse at 85% 15%,rgba(26,58,107,0.15) 0%,transparent 50%);
+  animation:drift 12s ease-in-out infinite
+}
+#splash .logo{font-size:60px;margin-bottom:16px;position:relative;z-index:1;filter:drop-shadow(0 4px 12px rgba(200,168,75,0.4))}
+#splash h1{font-size:20px;font-weight:800;text-align:center;line-height:1.6;margin-bottom:6px;position:relative;z-index:1}
+#splash .gold-line{width:60px;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:10px auto 16px;position:relative;z-index:1}
+#splash p{font-size:12px;opacity:.65;margin-bottom:36px;text-align:center;position:relative;z-index:1;letter-spacing:.5px}
+.spinner{width:36px;height:36px;border:3px solid rgba(200,168,75,0.2);border-top-color:var(--gold);border-radius:50%;animation:spin .8s linear infinite;position:relative;z-index:1}
+
+/* ── DONUT CHART ── */
+.donut-wrap{display:flex;align-items:center;gap:16px;padding:4px 0}
+.donut-svg{flex-shrink:0}
+.donut-legend{flex:1;min-width:0}
+.donut-leg-item{display:flex;align-items:center;gap:6px;margin-bottom:6px;font-size:12px}
+.donut-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.donut-leg-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.donut-leg-val{font-weight:700;color:var(--text);flex-shrink:0}
+
+/* ── DRILL PANEL ── */
+.drill-item{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;cursor:pointer;transition:all .15s;border-right:3px solid transparent}
+.drill-item:active,.drill-item:hover{border-right-color:var(--gold);transform:translateX(-2px);box-shadow:var(--shadow-lg)}
+.drill-item-inner{padding:13px 14px;display:flex;align-items:center;gap:10px}
+.drill-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;background:var(--gold-l)}
+.drill-info{flex:1;min-width:0}
+.drill-name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drill-sub{font-size:11px;color:var(--text2);margin-top:2px}
+.drill-badges{display:flex;gap:5px;flex-shrink:0;align-items:center}
+.bc-btn{font-size:11px;color:var(--navy);cursor:pointer;padding:3px 8px;border-radius:6px;background:var(--gold-l);border:1px solid rgba(200,168,75,0.3);font-weight:700;white-space:nowrap;font-family:inherit;transition:all .1s}
+.bc-btn:hover{background:var(--gold);color:var(--navy)}
+.bc-sep{color:var(--gold);font-size:12px;margin:0 2px;opacity:.6}
+
+/* ── LOGIN ── */
+#login-wrap{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1rem;
+  background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 50%,var(--navy3) 100%);
+  position:relative;overflow:hidden
+}
+#login-wrap::before{
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 10% 90%,rgba(200,168,75,0.1) 0%,transparent 50%),
+             radial-gradient(ellipse at 90% 10%,rgba(26,58,107,0.08) 0%,transparent 50%);
+  animation:drift 15s ease-in-out infinite
+}
+.login-card{
+  background:rgba(255,255,255,0.04);border:1px solid rgba(200,168,75,0.25);
+  border-radius:20px;padding:2.2rem;width:100%;max-width:400px;
+  box-shadow:0 24px 64px rgba(0,0,0,0.4),inset 0 1px 0 rgba(255,255,255,0.06);
+  backdrop-filter:blur(20px);position:relative;z-index:1;animation:fadeIn .4s ease
+}
+.login-emblem{width:64px;height:64px;background:linear-gradient(135deg,var(--gold),var(--gold2));border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 16px;box-shadow:0 4px 20px rgba(200,168,75,0.4)}
+.login-card h1{font-size:16px;font-weight:800;color:#fff;text-align:center;line-height:1.6;margin-bottom:4px}
+.login-card p{font-size:11px;color:rgba(255,255,255,.55);text-align:center;margin-bottom:8px;letter-spacing:.3px}
+.login-divider{width:50px;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);margin:12px auto 20px}
+.inp-wrap{margin-bottom:14px}
+.inp-wrap label{display:block;font-size:12px;font-weight:600;color:rgba(255,255,255,.7);margin-bottom:6px;letter-spacing:.3px}
+.inp{width:100%;padding:12px 14px;border:1.5px solid rgba(255,255,255,.15);border-radius:10px;font-size:14px;color:#fff;font-family:inherit;direction:ltr;text-align:right;background:rgba(255,255,255,.08);transition:border .15s}
+.inp::placeholder{color:rgba(255,255,255,.3)}
+.inp:focus{outline:none;border-color:var(--gold);background:rgba(255,255,255,.12)}
+.btn-login{width:100%;padding:13px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--navy);border:none;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit;margin-top:4px;letter-spacing:.3px;transition:all .2s;box-shadow:0 4px 16px rgba(200,168,75,0.3)}
+.btn-login:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(200,168,75,0.5)}
+.login-err{color:#FDA4A4;font-size:12px;text-align:center;margin-top:10px;background:rgba(185,28,28,.15);border:1px solid rgba(185,28,28,.3);padding:8px 14px;border-radius:8px}
+
+/* ── APP SHELL ── */
+#app{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+
+/* TOP BAR */
+#topbar{
+  height:var(--top-h);
+  background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 40%,var(--blue) 80%,var(--navy3) 100%);
+  background-size:300% 300%;animation:shimmer-bg 8s ease infinite;
+  display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0;
+  position:sticky;top:0;z-index:100;
+  border-bottom:1px solid rgba(200,168,75,0.2);
+  box-shadow:0 4px 24px rgba(0,0,0,0.25);overflow:hidden
+}
+#topbar::before{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at 20% 50%,rgba(200,168,75,0.18) 0%,transparent 60%),
+             radial-gradient(ellipse at 80% 50%,rgba(26,58,107,0.35) 0%,transparent 50%);
+  animation:drift 12s ease-in-out infinite;z-index:0
+}
+#topbar::after{
+  content:'';position:absolute;top:0;left:-60%;width:60%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(200,168,75,0.07),transparent);
+  animation:scan 6s ease-in-out infinite;z-index:0
+}
+.gold-bar-top{height:3px;background:linear-gradient(90deg,var(--gold),var(--gold2),var(--gold));width:100%;flex-shrink:0}
+#topbar .menu-btn{width:36px;height:36px;background:rgba(255,255,255,.1);border:1px solid rgba(200,168,75,.2);border-radius:8px;color:var(--gold);font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative;z-index:1}
+#topbar .tb-info{flex:1;min-width:0;position:relative;z-index:1}
+#topbar .tb-title{font-size:15px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px}
+#topbar .tb-sub{font-size:10px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:1.5px;font-weight:500;text-transform:uppercase}
+#topbar .tb-actions{display:flex;gap:6px;flex-shrink:0;position:relative;z-index:1}
+#topbar .icon-btn{width:36px;height:36px;background:rgba(200,168,75,.1);border:1px solid rgba(200,168,75,.25);border-radius:8px;color:var(--gold);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s}
+#topbar .icon-btn:hover{background:rgba(200,168,75,.2)}
+
+/* ── DRAWER ── */
+#drawer-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:200;opacity:0;pointer-events:none;transition:opacity .25s}
+#drawer-overlay.open{opacity:1;pointer-events:all}
+#drawer{
+  position:fixed;top:0;right:0;bottom:0;width:285px;
+  background:linear-gradient(180deg,var(--navy) 0%,var(--navy2) 100%);
+  z-index:201;transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+  overflow-y:auto;display:flex;flex-direction:column;
+  border-left:1px solid rgba(200,168,75,.15)
+}
+#drawer.open{transform:translateX(0)}
+.drawer-head{padding:24px 16px 18px;border-bottom:1px solid rgba(200,168,75,.15);position:relative;overflow:hidden}
+.drawer-head::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 80% 20%,rgba(200,168,75,.12) 0%,transparent 60%);pointer-events:none}
+.drawer-avatar{width:50px;height:50px;background:linear-gradient(135deg,var(--gold),var(--gold2));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:var(--navy);margin-bottom:10px;box-shadow:0 4px 12px rgba(200,168,75,.4);position:relative;z-index:1}
+.drawer-name{font-size:14px;font-weight:800;color:#fff;position:relative;z-index:1}
+.drawer-role{font-size:11px;color:var(--gold);margin-top:3px;font-weight:600;letter-spacing:.5px;position:relative;z-index:1}
+.drawer-gov{font-size:11px;color:rgba(255,255,255,.45);margin-top:2px;position:relative;z-index:1}
+.drawer-nav{padding:8px 0;flex:1}
+.nav-sec{padding:12px 16px 4px;font-size:10px;font-weight:700;color:rgba(200,168,75,.5);letter-spacing:1.5px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;color:rgba(255,255,255,.65);font-size:13px;border-right:3px solid transparent;transition:all .15s;user-select:none;font-weight:500}
+.nav-item:active,.nav-item:hover{background:rgba(200,168,75,.08);color:#fff}
+.nav-item.active{background:rgba(200,168,75,.12);color:#fff;border-right-color:var(--gold)}
+.nav-item.active .ni{filter:drop-shadow(0 0 4px rgba(200,168,75,.6))}
+.nav-item .ni{font-size:18px;width:24px;text-align:center;flex-shrink:0}
+.drawer-footer{padding:16px;border-top:1px solid rgba(200,168,75,.15)}
+.btn-out{width:100%;padding:10px;background:rgba(200,168,75,.08);border:1px solid rgba(200,168,75,.2);border-radius:8px;color:rgba(255,255,255,.6);cursor:pointer;font-family:inherit;font-size:13px;text-align:center;transition:all .15s;font-weight:500}
+.btn-out:hover{background:rgba(200,168,75,.15);color:var(--gold)}
+
+/* ── CONTENT ── */
+#content{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.page{display:none;padding:16px;min-height:100%;animation:fadeIn .25s ease}
+.page.active{display:block}
+
+/* ── KPI ── */
+.kpi-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.kpi{background:var(--card);border-radius:var(--radius);padding:14px 16px;box-shadow:var(--shadow);border-top:3px solid var(--border);position:relative;overflow:hidden;transition:box-shadow .2s}
+.kpi:hover{box-shadow:var(--shadow-lg)}
+.kpi::after{content:'';position:absolute;bottom:-16px;left:-8px;width:70px;height:70px;border-radius:50%;opacity:.05}
+.kpi.c-blue{border-top-color:var(--blue2)}.kpi.c-blue .kpi-val{color:var(--blue2)}.kpi.c-blue::after{background:var(--blue2)}
+.kpi.c-green{border-top-color:var(--green)}.kpi.c-green .kpi-val{color:var(--green)}.kpi.c-green::after{background:var(--green)}
+.kpi.c-red{border-top-color:var(--red)}.kpi.c-red .kpi-val{color:var(--red)}.kpi.c-red::after{background:var(--red)}
+.kpi.c-amber{border-top-color:var(--gold)}.kpi.c-amber .kpi-val{color:#92400E}.kpi.c-amber::after{background:var(--gold)}
+.kpi-val{font-size:30px;font-weight:800;line-height:1;margin-bottom:4px}
+.kpi-lbl{font-size:11px;color:var(--text2);font-weight:500}
+
+/* ── CARDS ── */
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;margin-bottom:12px;transition:box-shadow .2s}
+.card:hover{box-shadow:var(--shadow-lg)}
+.card-head{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
+.card-head h3{font-size:13px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px}
+.card-head h3::before{content:'';display:block;width:3px;height:14px;background:linear-gradient(180deg,var(--gold),var(--gold2));border-radius:2px;flex-shrink:0}
+.card-body{padding:16px}
+
+/* ── BAR CHART ── */
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.bar-lbl{font-size:11px;color:var(--text2);width:100px;text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.bar-track{flex:1;height:22px;background:var(--bg);border-radius:6px;overflow:hidden;border:1px solid var(--border)}
+.bar-fill{height:100%;border-radius:6px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+.bar-val{font-size:11px;font-weight:800;width:36px;text-align:left;flex-shrink:0;color:var(--navy)}
+
+/* ── FILTER ── */
+.filter-wrap{background:var(--card);border-radius:var(--radius);padding:12px;margin-bottom:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px;border-top:2px solid var(--gold);border-top-width:2px}
+.filter-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fsel{width:100%;padding:9px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:12px;color:var(--text);font-family:inherit;background:#fff;direction:rtl;transition:border .15s;font-weight:500}
+.fsel:focus{outline:none;border-color:var(--gold)}
+.fsearch{width:100%;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;color:var(--text);font-family:inherit;background:#fff;direction:rtl;transition:border .15s}
+.fsearch:focus{outline:none;border-color:var(--gold)}
+.result-lbl{font-size:11px;color:var(--text2);padding:2px 0;font-weight:600}
+
+/* ── ASSET LIST ── */
+.asset-item{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden;cursor:pointer;transition:all .15s;border-right:3px solid transparent}
+.asset-item:hover{box-shadow:var(--shadow-lg);border-right-color:var(--gold);transform:translateX(-2px)}
+.asset-item:active{transform:scale(.98)}
+.asset-header{padding:12px 14px;display:flex;align-items:flex-start;gap:10px;border-bottom:1px solid #f1f5f9}
+.asset-sys-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;background:var(--gold-l);border:1px solid rgba(200,168,75,.2)}
+.asset-info{flex:1;min-width:0}
+.asset-name{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--navy)}
+.asset-bldg{font-size:11px;color:var(--text2);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-footer{padding:8px 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#fafbfc}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap}
+.bg{background:#DCFCE7;color:#15803D}
+.br{background:var(--red-l);color:var(--red)}
+.ba{background:var(--amber-l);color:var(--amber)}
+.bb{background:#DBEAFE;color:#1A4A7C}
+.bp{background:var(--purple-l);color:var(--purple)}
+.bt{background:var(--teal-l);color:var(--teal)}
+.bx{background:var(--bg);color:var(--text2)}
+.bg-gold{background:var(--gold-l);color:#92400E;border:1px solid rgba(200,168,75,.3)}
+.status-dot{width:7px;height:7px;border-radius:50%;display:inline-block;margin-left:4px}
+.s-g{background:#16a34a}.s-a{background:#d97706}.s-r{background:#dc2626}.s-b{background:#2563eb}.s-x{background:#94a3b8}
+
+/* ── FAB ── */
+.fab{
+  position:fixed;bottom:80px;left:20px;width:54px;height:54px;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));
+  border:none;border-radius:50%;color:var(--navy);font-size:26px;font-weight:700;
+  cursor:pointer;box-shadow:0 4px 20px rgba(200,168,75,.5);
+  display:flex;align-items:center;justify-content:center;z-index:50;transition:all .15s
+}
+.fab:hover{transform:scale(1.08);box-shadow:0 6px 24px rgba(200,168,75,.6)}
+.fab:active{transform:scale(.92)}
+
+/* ── BOTTOM NAV ── */
+#bottom-nav{
+  height:var(--nav-h);background:var(--navy);
+  border-top:1px solid rgba(200,168,75,.2);
+  display:flex;align-items:stretch;flex-shrink:0;position:sticky;bottom:0;z-index:100
+}
+.bn-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;border:none;background:transparent;color:rgba(255,255,255,.45);font-family:inherit;font-size:10px;padding:6px 0;transition:color .15s;position:relative;font-weight:500}
+.bn-item .bn-icon{font-size:22px;line-height:1;transition:transform .15s}
+.bn-item:hover .bn-icon{transform:scale(1.1)}
+.bn-item.active{color:var(--gold)}
+.bn-item.active .bn-icon{filter:drop-shadow(0 0 4px rgba(200,168,75,.6))}
+.bn-item.active::after{content:'';position:absolute;top:0;left:15%;right:15%;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:0 0 4px 4px}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(10,22,40,.65);z-index:300;display:flex;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
+.modal-sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-height:92vh;overflow-y:auto;padding-bottom:env(safe-area-inset-bottom)}
+.modal-handle{width:40px;height:4px;background:var(--gold-l);border:1px solid rgba(200,168,75,.3);border-radius:2px;margin:12px auto 0}
+.modal-head{padding:16px 20px 12px;border-bottom:2px solid var(--gold-l);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#fff;z-index:1}
+.modal-head h3{font-size:16px;font-weight:800;color:var(--navy)}
+.modal-close{width:30px;height:30px;border:none;background:var(--bg);border-radius:8px;font-size:16px;cursor:pointer;color:var(--text2);display:flex;align-items:center;justify-content:center}
+.modal-body{padding:16px 20px}
+.modal-footer{padding:12px 20px;border-top:1px solid var(--border);display:flex;gap:8px;background:#fafbfc;position:sticky;bottom:0}
+
+/* ── FORMS ── */
+.form-row{margin-bottom:14px}
+.form-row label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin-bottom:5px;letter-spacing:.2px}
+.form-ctrl{width:100%;padding:11px 12px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;color:var(--text);font-family:inherit;direction:rtl;background:#fff;transition:border .15s}
+.form-ctrl:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(200,168,75,.1)}
+textarea.form-ctrl{min-height:80px;resize:vertical}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ── BUTTONS ── */
+.btn{padding:11px 18px;border-radius:10px;border:1.5px solid var(--border);cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;transition:all .15s;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.btn-primary{background:linear-gradient(135deg,var(--navy),var(--blue2));color:#fff;border-color:var(--navy);flex:1}
+.btn-primary:hover{background:linear-gradient(135deg,var(--blue2),var(--navy));box-shadow:0 4px 14px rgba(10,22,40,.3)}
+.btn-success{background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--navy);border-color:var(--gold)}
+.btn-success:hover{box-shadow:0 4px 14px rgba(200,168,75,.4)}
+.btn-danger{background:var(--red);color:#fff;border-color:var(--red)}
+.btn-ghost{background:transparent;color:var(--text2)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.5;pointer-events:none}
+
+/* ── UPLOAD ── */
+.upload-zone{border:2px dashed rgba(200,168,75,.4);border-radius:12px;padding:24px;text-align:center;cursor:pointer;transition:all .15s;background:var(--gold-l)}
+.upload-zone:active{border-color:var(--gold);background:#FEF3C7}
+.upload-zone h4{font-size:14px;font-weight:700;margin:8px 0 4px;color:var(--navy)}
+.upload-zone p{font-size:12px;color:var(--text2)}
+.att-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;margin-bottom:8px}
+.att-icon{font-size:22px;flex-shrink:0}
+.att-info{flex:1;min-width:0}
+.att-name{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.att-sub{font-size:11px;color:var(--text2);margin-top:1px}
+
+/* ── TABS ── */
+.tabs{display:flex;border-bottom:2px solid var(--border);margin-bottom:16px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:10px 14px;font-size:13px;font-weight:700;cursor:pointer;color:var(--text2);border-bottom:2px solid transparent;margin-bottom:-2px;white-space:nowrap;transition:all .15s;flex-shrink:0}
+.tab.active{color:var(--navy);border-bottom-color:var(--gold)}
+.tab-panel{display:none}.tab-panel.active{display:block;animation:fadeIn .2s ease}
+
+/* ── EMPTY STATE ── */
+.empty{text-align:center;padding:48px 20px;color:var(--text2)}
+.empty .ei{font-size:52px;margin-bottom:12px;opacity:.35;filter:grayscale(.3)}
+.empty p{font-size:14px;font-weight:500}
+
+/* ── DETAIL ROWS ── */
+.detail-row{display:flex;padding:11px 0;border-bottom:1px solid #f1f5f9}
+.detail-row:last-child{border-bottom:none}
+.detail-lbl{font-size:12px;color:var(--text2);width:110px;flex-shrink:0;font-weight:600}
+.detail-val{font-size:13px;font-weight:500;flex:1}
+
+/* ── LOADING ── */
+.loading{text-align:center;padding:32px;color:var(--text2)}
+.loading .spinner{margin:0 auto 12px;border-color:rgba(200,168,75,.2);border-top-color:var(--gold)}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);padding:11px 22px;border-radius:30px;font-size:13px;font-weight:700;z-index:9999;opacity:0;pointer-events:none;transition:all .3s;white-space:nowrap;max-width:90vw;text-align:center;letter-spacing:.2px}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(-4px)}
+#toast.ok{background:var(--navy);color:var(--gold);box-shadow:0 4px 20px rgba(10,22,40,.4),0 0 0 1px rgba(200,168,75,.3)}
+#toast.err{background:var(--red);color:#fff;box-shadow:0 4px 20px rgba(185,28,28,.4)}
+#toast.warn{background:var(--amber);color:#fff;box-shadow:0 4px 20px rgba(180,83,9,.4)}
+
+.skeleton{background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);background-size:200% 100%;animation:skeleton-shine 1.5s infinite;border-radius:8px;margin-bottom:10px}
+
+@media(min-width:768px){
+  #app{flex-direction:row}
+  #drawer{position:relative;transform:none;width:250px;height:100vh}
+  #drawer-overlay{display:none!important}
+  #topbar .menu-btn{display:none}
+  #bottom-nav{display:none}
+  .fab{bottom:24px}
+  #content{flex:1}
+  .kpi-grid{grid-template-columns:repeat(4,1fr)}
+  .page{padding:24px}
+}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div id="splash" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#0A1628 0%,#102040 50%,#0D1F3C 100%);color:#fff;overflow:hidden">
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 15% 85%,rgba(200,168,75,0.12) 0%,transparent 50%),radial-gradient(ellipse at 85% 15%,rgba(26,58,107,0.15) 0%,transparent 50%);animation:drift 12s ease-in-out infinite;pointer-events:none"></div>
+  <div style="font-size:60px;margin-bottom:16px;position:relative;z-index:1;filter:drop-shadow(0 4px 12px rgba(200,168,75,0.5))">⚙️</div>
+  <h1 style="font-size:20px;font-weight:800;text-align:center;line-height:1.6;margin-bottom:4px;position:relative;z-index:1;font-family:'Tajawal',sans-serif">نظام إدارة المعدات<br>الكهروميكانيكية</h1>
+  <div style="width:60px;height:2px;background:linear-gradient(90deg,transparent,#C8A84B,transparent);margin:12px auto 10px;position:relative;z-index:1"></div>
+  <p style="font-size:11px;opacity:.6;margin-bottom:36px;text-align:center;position:relative;z-index:1;letter-spacing:1.5px;text-transform:uppercase;color:#C8A84B">وزارة العدل — إدارة خدمات المحاكم</p>
+  <div class="spinner" style="position:relative;z-index:1"></div>
+</div>
+
+<!-- LOGIN -->
+<div id="login-wrap" class="hidden">
+  <div class="login-card">
+    <div class="login-emblem">⚖️</div>
+    <h1>نظام إدارة المعدات الكهروميكانيكية</h1>
+    <p>وزارة العدل — إدارة خدمات المحاكم</p>
+    <div class="inp-wrap">
+      <label>اسم المستخدم</label>
+      <input class="inp" id="l-username" type="text" placeholder="مثال: ahmed.otaibi" autocomplete="username" dir="ltr" style="text-align:right" oninput="this.value=this.value.toLowerCase()">
+    </div>
+    <div class="inp-wrap">
+      <label>كلمة المرور</label>
+      <input class="inp" id="l-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button class="btn-login" id="btn-login" onclick="doLogin()">تسجيل الدخول</button>
+    <div class="login-err hidden" id="login-err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+
+  <!-- DRAWER OVERLAY -->
+  <div id="drawer-overlay" onclick="closeDrawer()"></div>
+
+  <!-- DRAWER -->
+  <div id="drawer">
+    <div class="drawer-head">
+      <div class="drawer-avatar" id="d-avatar">م</div>
+      <div class="drawer-name" id="d-name">—</div>
+      <div class="drawer-role" id="d-role">—</div>
+      <div class="drawer-gov" id="d-gov">—</div>
+    </div>
+    <div class="drawer-nav">
+      <div class="nav-sec">الرئيسية</div>
+      <div class="nav-item active" onclick="goPage('dashboard',this)"><span class="ni">📊</span>لوحة التحكم</div>
+      <div class="nav-sec">البيانات</div>
+      <div class="nav-item" onclick="goPage('buildings',this)"><span class="ni">🏢</span>المباني</div>
+      <div class="nav-item" onclick="goPage('assets',this)"><span class="ni">⚙️</span>المعدات والأنظمة</div>
+      <div class="nav-item" onclick="goPage('maintenance',this)"><span class="ni">🔧</span>سجلات الصيانة</div>
+      <div class="nav-item" onclick="goPage('attachments',this)"><span class="ni">📎</span>المرفقات</div>
+      <div class="nav-item" onclick="goPage('drill',this)"><span class="ni">🔍</span>الحفر التدريجي</div>
+      <div class="nav-sec">الإدارة</div>
+      <div class="nav-item" id="ni-reports" onclick="goPage('reports',this)"><span class="ni">📋</span>التقارير</div>
+      <div class="nav-item" id="ni-contracts" onclick="goPage('contracts',this)"><span class="ni">📝</span>العقود</div>
+      <div class="nav-item" id="ni-users" onclick="goPage('users',this)"><span class="ni">👥</span>المستخدمون</div>
+    </div>
+    <div class="drawer-footer">
+      <button class="btn-out" onclick="doLogout()">🚪 تسجيل الخروج</button>
+    </div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div id="main-col" style="flex:1;display:flex;flex-direction:column;overflow:hidden">
+  <div id="topbar">
+    <button class="menu-btn" onclick="openDrawer()">☰</button>
+    <div class="tb-info">
+      <div class="tb-title" id="tb-title">لوحة التحكم</div>
+      <div class="tb-sub" id="tb-sub">جميع المراقبات</div>
+    </div>
+    <button class="icon-btn" onclick="openSearch()" title="بحث">🔍</button>
+    <div class="tb-actions" id="tb-actions"></div>
+  </div>
+  <div style="height:3px;background:linear-gradient(90deg,#C8A84B,#E8C96B,#C8A84B);flex-shrink:0"></div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div id="page-dashboard" class="page active">
+      <div id="dash-loading" class="loading"><div class="spinner"></div><p>جاري تحميل البيانات...</p></div>
+      <div id="dash-content" class="hidden">
+        <div class="kpi-grid">
+          <div class="kpi c-blue"><div class="kpi-val" id="kpi-b">—</div><div class="kpi-lbl">🏢 المباني</div></div>
+          <div class="kpi c-green"><div class="kpi-val" id="kpi-a">—</div><div class="kpi-lbl">⚙️ المعدات</div></div>
+          <div class="kpi c-red"><div class="kpi-val" id="kpi-br">—</div><div class="kpi-lbl">🔴 معطلة</div></div>
+          <div class="kpi c-amber"><div class="kpi-val" id="kpi-out">—</div><div class="kpi-lbl">📋 خارج العقد</div></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>⚙️ المعدات حسب المحافظة</h3></div>
+          <div class="card-body" id="ch-gov"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px" id="donut-row">
+          <div class="card">
+            <div class="card-head"><h3>📊 توزيع الحالات</h3></div>
+            <div class="card-body" id="ch-donut-cond"></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>🗺️ توزيع المحافظات</h3></div>
+            <div class="card-body" id="ch-donut-gov"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>🔩 المعدات حسب النظام</h3></div>
+          <div class="card-body" id="ch-sys"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h3>📊 ملخص المراقبات</h3></div>
+          <div class="card-body" id="dash-summary"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ BUILDINGS ══ -->
+    <div id="page-buildings" class="page hidden">
+      <div class="filter-wrap">
+        <input type="text" class="fsearch" id="bf-q" placeholder="🔍 بحث باسم المبنى..." oninput="renderBuildings()">
+        <div class="filter-row">
+          <select class="fsel" id="bf-gov" onchange="renderBuildings()">
+            <option value="">كل المحافظات</option>
+            <option>الفروانية</option><option>الجهراء</option><option>الأحمدي</option>
+            <option>مبارك الكبير</option><option>العاصمة</option><option>حولي</option>
+          </select>
+          <select class="fsel" id="bf-own" onchange="renderBuildings()">
+            <option value="">حكومي + مستأجر</option><option>حكومي</option><option>مستأجر</option>
+          </select>
+        </div>
+      </div>
+      <div id="bldg-list"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- ══ ASSETS ══ -->
+    <div id="page-assets" class="page hidden">
+      <div class="filter-wrap">
+        <input type="text" class="fsearch" id="af-q" placeholder="🔍 بحث بالاسم أو الماركة أو المبنى..." oninput="filterAssets()">
+        <div class="filter-row">
+          <select class="fsel" id="af-gov" onchange="filterAssets()">
+            <option value="">كل المحافظات</option>
+            <option>الفروانية</option><option>الجهراء</option><option>الأحمدي</option>
+            <option>مبارك الكبير</option><option>العاصمة</option><option>حولي</option>
+          </select>
+          <select class="fsel" id="af-sys" onchange="filterAssets()">
+            <option value="">كل الأنظمة</option>
+            <option>التكييف</option><option>كهرباء</option><option>إنذار الحريق</option>
+            <option>الميكانيكية</option><option>المصاعد</option><option>التيار الخفيف</option>
+            <option>معدات منفصلة</option><option>كاميرات المراقبة</option>
+            <option>نظام الدخول والخروج</option><option>أجهزة الفحص الأمني</option>
+            <option>الأمن الإلكتروني</option><option>المولدات والطاقة</option>
+          </select>
+        </div>
+        <div class="filter-row">
+          <select class="fsel" id="af-cov" onchange="filterAssets()">
+            <option value="">كل التغطية</option><option>داخل العقد</option><option>خارج العقد</option>
+          </select>
+          <select class="fsel" id="af-cond" onchange="filterAssets()">
+            <option value="">كل الحالات</option>
+            <option>يعمل بكفاءة</option><option>يعمل مع ملاحظات</option>
+            <option>متوقف مؤقتاً</option><option>معطل</option><option>تحت الصيانة</option>
+          </select>
+        </div>
+        <select class="fsel" id="af-equip" onchange="filterAssets()" style="width:100%">
+          <option value="">كل المعدات</option>
+        </select>
+        <div class="result-lbl" id="af-count"></div>
+      </div>
+      <div id="assets-list"><div class="loading"><div class="spinner"></div><p style="margin-top:8px;font-size:12px">جاري تحميل المعدات...</p></div></div>
+    </div>
+
+    <!-- ══ MAINTENANCE ══ -->
+    <div id="page-maintenance" class="page hidden">
+      <div class="filter-wrap">
+        <input type="text" class="fsearch" id="lf-q" placeholder="🔍 بحث باسم المعدة أو الفني..." oninput="loadLogs()">
+        <div class="filter-row">
+          <input type="date" class="fsel" id="lf-from" onchange="loadLogs()" placeholder="من تاريخ">
+          <input type="date" class="fsel" id="lf-to" onchange="loadLogs()" placeholder="إلى تاريخ">
+        </div>
+      </div>
+      <div id="logs-list"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+    <!-- ══ ATTACHMENTS ══ -->
+    <div id="page-attachments" class="page hidden">
+      <div class="card">
+        <div class="card-head"><h3>📤 رفع مرفق جديد</h3></div>
+        <div class="card-body">
+          <div class="form-row">
+            <label>المعدة</label>
+            <select class="form-ctrl" id="att-asset-sel"></select>
+          </div>
+          <div class="form-row">
+            <label>نوع المرفق</label>
+            <select class="form-ctrl" id="att-bucket">
+              <option value="asset-images">📷 صورة معدة</option>
+              <option value="building-plans">📐 مخطط PDF</option>
+              <option value="reports">📄 تقرير صيانة</option>
+            </select>
+          </div>
+          <div class="upload-zone" onclick="document.getElementById('att-file').click()">
+            <div style="font-size:36px">📁</div>
+            <h4>اضغط لاختيار ملف</h4>
+            <p>صور أو PDF — حجم أقصى 20MB</p>
+            <input type="file" id="att-file" accept="image/*,.pdf,.doc,.docx" multiple style="display:none" onchange="handleFiles(this.files)">
+          </div>
+          <div id="att-pending"></div>
+          <button class="btn btn-primary" style="margin-top:12px" onclick="uploadFiles()">⬆️ رفع الملفات</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>📎 المرفقات المحفوظة</h3></div>
+        <div class="card-body" id="att-list"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ══ DRILL DOWN ══ -->
+    <div id="page-drill" class="page hidden">
+      <div id="drill-bc" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:var(--card);padding:10px 14px;border-radius:var(--radius);margin-bottom:12px;box-shadow:var(--shadow);min-height:42px"></div>
+      <div id="drill-kpi" class="kpi-grid" style="display:none"></div>
+      <div id="drill-list"></div>
+      <div id="drill-result" style="display:none">
+        <div class="card" style="border-right:4px solid var(--blue)">
+          <div class="card-head"><h3 id="dr-title">النتيجة</h3></div>
+          <div class="card-body" id="dr-body"></div>
+          <div style="padding:0 16px 14px;display:flex;gap:8px">
+            <button class="btn btn-primary" style="flex:1" onclick="drillPrint()">🖨️ طباعة</button>
+            <button class="btn" onclick="drillExportCSV()">📥 CSV</button>
+          </div>
+        </div>
+        <div id="drill-asset-list"></div>
+      </div>
+    </div>
+
+    <!-- ══ REPORTS ══ -->
+    <div id="page-reports" class="page hidden">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:10px;gap:8px">
+        <button class="btn btn-success" onclick="exportPDF()">📄 تصدير PDF</button>
+        <button class="btn" onclick="exportCSV()">📥 تصدير CSV</button>
+      </div>
+      <div class="tabs">
+        <div class="tab active" onclick="switchTab(this,'rt-gov')">حسب المحافظة</div>
+        <div class="tab" onclick="switchTab(this,'rt-sys')">حسب الأنظمة</div>
+        <div class="tab" onclick="switchTab(this,'rt-outside')">خارج العقد</div>
+      </div>
+      <div id="rt-gov" class="tab-panel active">
+        <div class="card"><div class="card-head"><h3>📊 حالة المعدات</h3></div><div class="card-body" id="rp-cond"></div></div>
+        <div class="card"><div class="card-head"><h3>📋 خارج العقد %</h3></div><div class="card-body" id="rp-out"></div></div>
+      </div>
+      <div id="rt-sys" class="tab-panel">
+        <div id="rp-sys-list"></div>
+      </div>
+      <div id="rt-outside" class="tab-panel">
+        <div class="filter-wrap">
+          <div class="filter-row">
+            <select class="fsel" id="ro-gov" onchange="renderOutside()"><option value="">كل المحافظات</option><option>الفروانية</option><option>الجهراء</option><option>الأحمدي</option><option>مبارك الكبير</option><option>العاصمة</option><option>حولي</option></select>
+            <select class="fsel" id="ro-sys" onchange="renderOutside()"><option value="">كل الأنظمة</option><option>التكييف</option><option>كهرباء</option><option>إنذار الحريق</option><option>الميكانيكية</option><option>المصاعد</option></select>
+          </div>
+        </div>
+        <div id="rp-out-list"></div>
+      </div>
+    </div>
+
+    <!-- ══ CONTRACTS ══ -->
+    <div id="page-contracts" class="page hidden">
+      <div id="contracts-content"></div>
+    </div>
+
+    <!-- ══ USERS ══ -->
+    <div id="page-users" class="page hidden">
+      <div id="users-list"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- BOTTOM NAV -->
+  <div id="bottom-nav">
+    <button class="bn-item active" data-page="dashboard" onclick="goPageBN('dashboard',this)"><span class="bn-icon">📊</span>الرئيسية</button>
+    <button class="bn-item" data-page="buildings" onclick="goPageBN('buildings',this)"><span class="bn-icon">🏢</span>المباني</button>
+    <button class="bn-item" data-page="assets" onclick="goPageBN('assets',this)"><span class="bn-icon">⚙️</span>المعدات</button>
+    <button class="bn-item" data-page="drill" onclick="goPageBN('drill',this)"><span class="bn-icon">🔍</span>الحفر</button>
+    <button class="bn-item" data-page="maintenance" onclick="goPageBN('maintenance',this)"><span class="bn-icon">🔧</span>الصيانة</button>
+  </div>
+  </div><!-- /main-col -->
+</div><!-- /app -->
+
+<!-- FAB -->
+<button class="fab hidden" id="fab" onclick="openFAB()">＋</button>
+
+<!-- ══ MODALS ══ -->
+
+<!-- Asset Detail / Edit -->
+<div id="modal-asset" class="modal-overlay hidden">
+<div class="modal-sheet">
+  <div class="modal-handle"></div>
+  <div class="modal-head">
+    <h3 id="ma-title">تفاصيل المعدة</h3>
+    <button class="modal-close" onclick="closeModal('modal-asset')">✕</button>
+  </div>
+  <div class="modal-body">
+    <input type="hidden" id="ma-id">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'ma-detail')">التفاصيل</div>
+      <div class="tab" onclick="switchTab(this,'ma-edit')">تعديل</div>
+      <div class="tab" onclick="switchTab(this,'ma-status')">الحالة</div>
+      <div class="tab" onclick="switchTab(this,'ma-agent')">الوكيل</div>
+    </div>
+    <div id="ma-detail" class="tab-panel active">
+      <div id="ma-detail-content"></div>
+    </div>
+    <div id="ma-edit" class="tab-panel">
+      <div class="form-row"><label>اسم المعدة</label><input class="form-ctrl" id="me-name"></div>
+      <div class="grid-2">
+        <div class="form-row"><label>الماركة</label><input class="form-ctrl" id="me-brand"></div>
+        <div class="form-row"><label>النوع / الموديل</label><input class="form-ctrl" id="me-model"></div>
+      </div>
+      <div class="grid-2">
+        <div class="form-row"><label>العدد</label><input class="form-ctrl" id="me-qty" type="number" min="1"></div>
+        <div class="form-row"><label>سنة الصنع</label><input class="form-ctrl" id="me-year" type="number" placeholder="2020"></div>
+      </div>
+      <div class="form-row"><label>ملاحظات</label><textarea class="form-ctrl" id="me-notes"></textarea></div>
+    </div>
+    <div id="ma-status" class="tab-panel">
+      <div class="form-row"><label>حالة المعدة</label>
+        <select class="form-ctrl" id="me-cond">
+          <option>يعمل بكفاءة</option><option>يعمل مع ملاحظات</option>
+          <option>متوقف مؤقتاً</option><option>معطل</option><option>تحت الصيانة</option><option>مستبعد</option>
+        </select>
+      </div>
+      <div class="form-row"><label>التغطية بالعقد</label>
+        <select class="form-ctrl" id="me-cover"><option>داخل العقد</option><option>خارج العقد</option></select>
+      </div>
+      <div class="form-row"><label>ملاحظة الحالة</label><textarea class="form-ctrl" id="me-cond-note" placeholder="سبب الإيقاف أو أي ملاحظة..."></textarea></div>
+    </div>
+    <div id="ma-agent" class="tab-panel">
+      <div class="form-row"><label>اسم الوكيل / الشركة</label><input class="form-ctrl" id="me-agent"></div>
+      <div class="form-row"><label>رقم هاتف الوكيل</label><input class="form-ctrl" id="me-agent-phone" type="tel" dir="ltr"></div>
+      <div class="form-row"><label>ملاحظات الوكيل</label><textarea class="form-ctrl" id="me-agent-note"></textarea></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('modal-asset')">إلغاء</button>
+    <button class="btn btn-danger" style="flex:0" onclick="confirmDeleteAsset()">🗑️</button>
+    <button class="btn btn-primary" onclick="saveAsset()">💾 حفظ</button>
+  </div>
+</div>
+</div>
+
+<!-- Add Asset -->
+<div id="modal-add-asset" class="modal-overlay hidden">
+<div class="modal-sheet">
+  <div class="modal-handle"></div>
+  <div class="modal-head"><h3>➕ إضافة معدة جديدة</h3><button class="modal-close" onclick="closeModal('modal-add-asset')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-row"><label>المبنى *</label><select class="form-ctrl" id="na-bldg"></select></div>
+    <div class="grid-2">
+      <div class="form-row"><label>النظام *</label>
+        <select class="form-ctrl" id="na-sys">
+          <option>التكييف</option><option>كهرباء</option><option>إنذار الحريق</option>
+          <option>الميكانيكية</option><option>المصاعد</option><option>التيار الخفيف</option>
+          <option>معدات منفصلة</option><option>كاميرات المراقبة</option>
+          <option>نظام الدخول والخروج</option><option>أجهزة الفحص الأمني</option>
+          <option>الأمن الإلكتروني</option><option>المولدات والطاقة</option>
+        </select>
+      </div>
+      <div class="form-row"><label>التغطية</label>
+        <select class="form-ctrl" id="na-cover"><option>داخل العقد</option><option>خارج العقد</option></select>
+      </div>
+    </div>
+    <div class="form-row"><label>اسم المعدة *</label><input class="form-ctrl" id="na-name" placeholder="مثال: تشيلر مركزي"></div>
+    <div class="grid-2">
+      <div class="form-row"><label>الماركة</label><input class="form-ctrl" id="na-brand" placeholder="Carrier..."></div>
+      <div class="form-row"><label>النوع / الموديل</label><input class="form-ctrl" id="na-model"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>العدد</label><input class="form-ctrl" id="na-qty" type="number" value="1" min="1"></div>
+      <div class="form-row"><label>سنة الصنع</label><input class="form-ctrl" id="na-year" type="number" placeholder="2020"></div>
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>اسم الوكيل</label><input class="form-ctrl" id="na-agent"></div>
+      <div class="form-row"><label>هاتف الوكيل</label><input class="form-ctrl" id="na-phone" type="tel" dir="ltr"></div>
+    </div>
+    <div class="form-row"><label>ملاحظات</label><textarea class="form-ctrl" id="na-notes"></textarea></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('modal-add-asset')">إلغاء</button>
+    <button class="btn btn-primary" onclick="addAsset()">➕ إضافة</button>
+  </div>
+</div>
+</div>
+
+<!-- Add Building -->
+<div id="modal-add-bldg" class="modal-overlay hidden">
+<div class="modal-sheet">
+  <div class="modal-handle"></div>
+  <div class="modal-head"><h3>🏢 إضافة مبنى جديد</h3><button class="modal-close" onclick="closeModal('modal-add-bldg')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-row"><label>اسم المبنى *</label><input class="form-ctrl" id="nb-name"></div>
+    <div class="grid-2">
+      <div class="form-row"><label>المحافظة *</label>
+        <select class="form-ctrl" id="nb-gov" onchange="autofillBldg()">
+          <option>الفروانية</option><option>الجهراء</option><option>الأحمدي</option>
+          <option>مبارك الكبير</option><option>العاصمة</option><option>حولي</option>
+        </select>
+      </div>
+      <div class="form-row"><label>نوع المبنى</label>
+        <select class="form-ctrl" id="nb-own"><option>حكومي</option><option>مستأجر</option></select>
+      </div>
+    </div>
+    <div class="form-row"><label>العقد</label><input class="form-ctrl" id="nb-contract" readonly></div>
+    <div class="form-row"><label>المراقبة</label><input class="form-ctrl" id="nb-sup" readonly></div>
+    <div class="form-row"><label>العنوان</label><input class="form-ctrl" id="nb-addr"></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('modal-add-bldg')">إلغاء</button>
+    <button class="btn btn-primary" onclick="addBuilding()">➕ إضافة</button>
+  </div>
+</div>
+</div>
+
+<!-- Add Maintenance Log -->
+<div id="modal-log" class="modal-overlay hidden">
+<div class="modal-sheet">
+  <div class="modal-handle"></div>
+  <div class="modal-head"><h3>🔧 إضافة سجل صيانة</h3><button class="modal-close" onclick="closeModal('modal-log')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-row"><label>المعدة *</label><select class="form-ctrl" id="ml-asset"></select></div>
+    <div class="form-row"><label>التاريخ *</label><input class="form-ctrl" id="ml-date" type="date"></div>
+    <div class="form-row"><label>وصف العطل / المشكلة *</label><textarea class="form-ctrl" id="ml-desc" placeholder="ما هي المشكلة؟"></textarea></div>
+    <div class="form-row"><label>الأعمال المنفذة</label><textarea class="form-ctrl" id="ml-work" placeholder="ماذا تم عمله؟"></textarea></div>
+    <div class="grid-2">
+      <div class="form-row"><label>اسم الفني</label><input class="form-ctrl" id="ml-tech"></div>
+      <div class="form-row"><label>التكلفة (د.ك)</label><input class="form-ctrl" id="ml-cost" type="number" value="0" step="0.5"></div>
+    </div>
+    <div class="form-row"><label>الحالة بعد الصيانة</label>
+      <select class="form-ctrl" id="ml-cond">
+        <option>يعمل بكفاءة</option><option>يعمل مع ملاحظات</option>
+        <option>متوقف مؤقتاً</option><option>معطل</option><option>تحت الصيانة</option>
+      </select>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('modal-log')">إلغاء</button>
+    <button class="btn btn-primary" onclick="saveLog()">💾 حفظ السجل</button>
+  </div>
+</div>
+</div>
+
+<!-- Add User -->
+<div id="modal-user" class="modal-overlay hidden">
+<div class="modal-sheet">
+  <div class="modal-handle"></div>
+  <div class="modal-head"><h3>👤 إضافة مستخدم</h3><button class="modal-close" onclick="closeModal('modal-user')">✕</button></div>
+  <div class="modal-body">
+    <div class="form-row">
+      <label>الاسم الكامل *</label>
+      <input class="form-ctrl" id="nu-name" placeholder="مثال: أحمد العتيبي">
+    </div>
+    <div class="form-row">
+      <label>اسم المستخدم * <span style="font-size:11px;color:var(--text2)">(للدخول — بالإنجليزي بدون مسافات)</span></label>
+      <input class="form-ctrl" id="nu-username" dir="ltr" placeholder="مثال: ahmed.otaibi" autocomplete="off" oninput="this.value=this.value.toLowerCase().replace(/\s+/g,'.')">
+    </div>
+    <div class="form-row">
+      <label>كلمة المرور *</label>
+      <input class="form-ctrl" id="nu-pass" type="password" dir="ltr" placeholder="6 أحرف على الأقل" autocomplete="new-password">
+    </div>
+    <div class="form-row">
+      <label>رقم الهاتف <span style="font-size:11px;color:var(--text2)">(اختياري)</span></label>
+      <input class="form-ctrl" id="nu-phone" type="tel" dir="ltr" placeholder="+965xxxxxxxx">
+    </div>
+    <div class="grid-2">
+      <div class="form-row"><label>الدور *</label>
+        <select class="form-ctrl" id="nu-role" onchange="toggleGov()">
+          <option value="super_admin">مدير إدارة</option>
+          <option value="muraqi">مراقب</option>
+          <option value="head">رئيس قسم</option>
+          <option value="user">موظف</option>
+        </select>
+      </div>
+      <div class="form-row" id="nu-gov-row"><label>المراقبة</label>
+        <select class="form-ctrl" id="nu-gov">
+          <option>مراقبة الصيانة والتشغيل</option>
+          <option>مراقبة خدمات الفروانية</option>
+          <option>مراقبة خدمات الجهراء</option>
+          <option>مراقبة خدمات الأحمدي</option>
+          <option>مراقبة خدمات مبارك الكبير</option>
+        </select>
+      </div>
+    </div>
+    <div style="background:var(--blue-l);border-radius:8px;padding:10px 12px;font-size:12px;color:var(--blue);margin-top:4px">
+      💡 المستخدم سيدخل بـ <strong>اسم المستخدم + كلمة المرور فقط</strong> — لا يحتاج بريد إلكتروني
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" onclick="closeModal('modal-user')">إلغاء</button>
+    <button class="btn btn-primary" id="btn-add-user" onclick="addUser()">➕ إضافة</button>
+  </div>
+</div>
+</div>
+
+<!-- Confirm -->
+<div id="modal-confirm" class="modal-overlay hidden">
+<div class="modal-sheet" style="border-radius:20px 20px 0 0">
+  <div class="modal-handle"></div>
+  <div class="modal-body" style="text-align:center;padding:24px 20px">
+    <div style="font-size:40px;margin-bottom:12px" id="conf-icon">⚠️</div>
+    <h3 style="font-size:17px;margin-bottom:8px" id="conf-title">تأكيد</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:20px" id="conf-msg"></p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-ghost" style="flex:1" onclick="closeModal('modal-confirm')">إلغاء</button>
+      <button class="btn btn-danger" style="flex:1" id="conf-ok">تأكيد</button>
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- Global Search -->
+<div id="search-overlay" class="hidden" style="position:fixed;inset:0;background:rgba(15,23,42,.6);z-index:500;padding:60px 16px 16px;backdrop-filter:blur(2px)" onclick="closeSearch(event)">
+  <div style="background:#fff;border-radius:16px;overflow:hidden;max-width:560px;margin:0 auto" onclick="event.stopPropagation()">
+    <div style="padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)">
+      <span style="font-size:20px">🔍</span>
+      <input id="global-search-inp" class="form-ctrl" placeholder="ابحث عن معدة أو مبنى..." style="border:none;padding:8px 0;font-size:15px" oninput="runSearch(this.value)" autofocus>
+      <button onclick="closeSearch()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--text2)">✕</button>
+    </div>
+    <div id="search-results" style="max-height:400px;overflow-y:auto;padding:8px 0">
+      <div class="empty" style="padding:2rem"><div class="ei" style="font-size:32px">🔍</div><p>اكتب للبحث...</p></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════ SUPABASE ═══════════════════
+const SURL = 'https://uqavdwltsunymhkwzpzw.supabase.co';
+const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVxYXZkd2x0c3VueW1oa3d6cHp3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU3NTgzODgsImV4cCI6MjA5MTMzNDM4OH0.ZbjB3JPvahZi8m3r4MqgPcHQrkdDUNxkJPmq-DoP3BI';
+const sb = supabase.createClient(SURL, SKEY);
+
+// ═══════════════════ STATE ═══════════════════
+let CU = null; // current user
+let CP = null; // current profile
+let allAssets = [];
+let allBuildings = [];
+let pendingFiles = [];
+let editAssetId = null;
+
+const GOVS = ['الفروانية','الجهراء','الأحمدي','مبارك الكبير','العاصمة','حولي'];
+const SYSTEMS = ['التكييف','كهرباء','إنذار الحريق','الميكانيكية','المصاعد','التيار الخفيف','معدات منفصلة','كاميرات المراقبة','نظام الدخول والخروج','أجهزة الفحص الأمني','الأمن الإلكتروني','المولدات والطاقة'];
+const SYS_ICONS = {'التكييف':'❄️','كهرباء':'⚡','إنذار الحريق':'🔥','الميكانيكية':'🔩','المصاعد':'🛗','التيار الخفيف':'💡','معدات منفصلة':'🔧','كاميرات المراقبة':'📷','نظام الدخول والخروج':'🚪','أجهزة الفحص الأمني':'🔍','الأمن الإلكتروني':'🔒','المولدات والطاقة':'⚙️'};
+const COND_BADGE = {'يعمل بكفاءة':'bg','يعمل مع ملاحظات':'ba','متوقف مؤقتاً':'ba','معطل':'br','تحت الصيانة':'bb','مستبعد':'bx'};
+const COND_DOT = {'يعمل بكفاءة':'s-g','يعمل مع ملاحظات':'s-a','متوقف مؤقتاً':'s-a','معطل':'s-r','تحت الصيانة':'s-b','مستبعد':'s-x'};
+const ROLE_LABEL = {'super_admin':'مدير إدارة','admin':'مراقب','muraqi':'مراقب','head':'رئيس قسم','user':'موظف'};
+const GOV_CONTRACT = {'الفروانية':'عقد الفروانية والجهراء','الجهراء':'عقد الفروانية والجهراء','العاصمة':'عقد العاصمة وحولي','حولي':'عقد العاصمة وحولي','الأحمدي':'عقد الأحمدي ومبارك الكبير','مبارك الكبير':'عقد الأحمدي ومبارك الكبير'};
+const GOV_SUP = {'الفروانية':'مراقبة خدمات الفروانية','الجهراء':'مراقبة خدمات الجهراء','الأحمدي':'مراقبة خدمات الأحمدي','مبارك الكبير':'مراقبة خدمات مبارك الكبير','العاصمة':'مراقبة الصيانة والتشغيل','حولي':'مراقبة الصيانة والتشغيل'};
+const MUR_GOVS = {'مراقبة خدمات الفروانية':['الفروانية'],'مراقبة خدمات الجهراء':['الجهراء'],'مراقبة خدمات الأحمدي':['الأحمدي'],'مراقبة خدمات مبارك الكبير':['مبارك الكبير'],'مراقبة الصيانة والتشغيل':['العاصمة','حولي']};
+
+function today(){ return new Date().toISOString().slice(0,10); }
+function sumQty(arr){ return arr.reduce((s,a)=>s+(+a.quantity||1),0); }
+function isAdmin(){ return ['super_admin','muraqi','admin'].includes(CP?.role); }
+function canEdit(){ return ['super_admin','muraqi','head','admin'].includes(CP?.role); }
+function myGovs(){
+  if(!CP) return [];
+  if(CP.role==='super_admin') return GOVS;
+  if(CP.governorate && MUR_GOVS[CP.governorate]) return MUR_GOVS[CP.governorate];
+  // fallback: if governorate is a direct gov name
+  if(CP.governorate && GOVS.includes(CP.governorate)) return [CP.governorate];
+  return GOVS; // default: see all
+}
+function myAssets(){ return allAssets.filter(a=>myGovs().includes(a.governorate)); }
+function myBuildings(){ return allBuildings.filter(b=>myGovs().includes(b.governorate)); }
+
+// ═══════════════════ INIT ═══════════════════
+window.addEventListener('load', async ()=>{
+  const {data:{session}} = await sb.auth.getSession();
+  if(session){
+    CU = session.user;
+    await loadProfile();
+    initApp();
+  } else {
+    showLogin();
+  }
+});
+
+function showLogin(){
+  document.getElementById('splash').classList.add('hidden');
+  document.getElementById('login-wrap').classList.remove('hidden');
+}
+
+async function doLogin(){
+  const username = document.getElementById('l-username').value.trim().toLowerCase();
+  const pass     = document.getElementById('l-pass').value;
+  const btn      = document.getElementById('btn-login');
+  const errEl    = document.getElementById('login-err');
+  errEl.classList.add('hidden');
+  if(!username||!pass){ errEl.textContent='أدخل اسم المستخدم وكلمة المرور'; errEl.classList.remove('hidden'); return; }
+  btn.textContent='...جاري التحقق'; btn.disabled=true;
+  try {
+    // Look up user by username in profiles table
+    const {data:profile, error:pErr} = await sb
+      .from('profiles')
+      .select('*')
+      .eq('username', username)
+      .single();
+
+    if(pErr || !profile) throw new Error('اسم المستخدم غير موجود');
+
+    // Verify password by signing in with stored email
+    const storedEmail = profile.login_email;
+    if(!storedEmail) throw new Error('حساب غير مكتمل — تواصل مع المدير');
+
+    const {data, error} = await sb.auth.signInWithPassword({
+      email: storedEmail,
+      password: pass
+    });
+    if(error) throw new Error('كلمة المرور غير صحيحة');
+
+    CU = data.user;
+    CP = profile;
+    await initApp();
+  } catch(e){
+    errEl.textContent = e.message || 'اسم المستخدم أو كلمة المرور غير صحيحة';
+    errEl.classList.remove('hidden');
+    btn.textContent='تسجيل الدخول'; btn.disabled=false;
+  }
+}
+
+async function loadProfile(){
+  const {data} = await sb.from('profiles').select('*').eq('id',CU.id).single();
+  CP = data;
+}
+
+async function initApp(){
+  // Load profile if not already loaded
+  if(!CP) await loadProfile();
+
+  document.getElementById('splash').classList.add('hidden');
+  document.getElementById('login-wrap').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('d-name').textContent = CP?.full_name || CU?.email || '—';
+  document.getElementById('d-role').textContent = ROLE_LABEL[CP?.role]||'مستخدم';
+  document.getElementById('d-gov').textContent = CP?.governorate||'كل المراقبات';
+  document.getElementById('d-avatar').textContent = (CP?.full_name||'م').charAt(0);
+
+  // Show/hide menu items based on role
+  const isSuperAdmin = CP?.role === 'super_admin';
+  document.getElementById('ni-reports').classList.toggle('hidden', !isSuperAdmin);
+  document.getElementById('ni-users').classList.toggle('hidden', !isSuperAdmin);
+  if(!isAdmin()) document.getElementById('ni-contracts').classList.add('hidden');
+
+  // Load data
+  try {
+    await Promise.all([loadBuildings(), loadAssets()]);
+  } catch(e){
+    toast('تعذّر تحميل البيانات — تحقق من الاتصال','err');
+  }
+  renderDash();
+  document.getElementById('ml-date').value = today();
+  initRealtime();
+}
+
+function initRealtime(){
+  sb.channel('db-changes')
+    .on('postgres_changes',{event:'*',schema:'public',table:'assets'},async()=>{
+      await loadAssets(); renderDash(); filterAssets();
+    })
+    .on('postgres_changes',{event:'*',schema:'public',table:'buildings'},async()=>{
+      await loadBuildings(); renderBuildings();
+    })
+    .subscribe();
+}
+
+async function doLogout(){
+  await sb.auth.signOut();
+  CU=null; CP=null; allAssets=[]; allBuildings=[];
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('splash').classList.remove('hidden');
+  setTimeout(()=>{
+    document.getElementById('splash').classList.add('hidden');
+    document.getElementById('login-wrap').classList.remove('hidden');
+    document.getElementById('l-pass').value='';
+  },600);
+}
+
+// ═══════════════════ DATA LOADING ═══════════════════
+async function loadBuildings(){
+  const {data,error} = await sb.from('buildings').select('*').order('id');
+  if(error){
+    console.error('loadBuildings:',error);
+    toast('فشل تحميل المباني — تحقق من الاتصال','err');
+    return;
+  }
+  allBuildings = data||[];
+}
+async function loadAssets(){
+  const {data,error} = await sb.from('assets')
+    .select('*, buildings(name, governorate, supervision, contract, ownership)')
+    .order('id');
+  if(error){
+    console.error('loadAssets:',error);
+    document.getElementById('assets-list').innerHTML=`
+      <div class="empty">
+        <div class="ei">⚠️</div>
+        <p>فشل تحميل المعدات<br><small style="color:var(--red)">${error.message}</small></p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="loadAssets()">🔄 إعادة المحاولة</button>
+      </div>`;
+    toast('فشل تحميل المعدات — تحقق من الاتصال','err');
+    return;
+  }
+  // Merge building data from JOIN — always use live building name
+  allAssets = (data||[]).map(a => ({
+    ...a,
+    building_name: a.buildings?.name || a.building_name || '—',
+    governorate:   a.buildings?.governorate || a.governorate || '—',
+    supervision:   a.buildings?.supervision || a.supervision || '—',
+    contract:      a.buildings?.contract || a.contract || '—',
+    ownership:     a.buildings?.ownership || a.ownership || '—',
+  }));
+}
+
+// ═══════════════════ NAVIGATION ═══════════════════
+function openDrawer(){ document.getElementById('drawer').classList.add('open'); document.getElementById('drawer-overlay').classList.add('open'); }
+function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('drawer-overlay').classList.remove('open'); }
+
+function goPage(name, el){
+  closeDrawer();
+  _goPage(name);
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+}
+function goPageBN(name, el){
+  _goPage(name);
+  document.querySelectorAll('.bn-item').forEach(n=>n.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n=>{
+    if(n.textContent.includes(el.querySelector('.bn-icon').textContent)) n.classList.add('active');
+  });
+}
+function _goPage(name){
+  document.querySelectorAll('.page').forEach(p=>{p.classList.add('hidden');p.classList.remove('active')});
+  document.getElementById('page-'+name).classList.remove('hidden');
+  document.getElementById('page-'+name).classList.add('active');
+  const titles={dashboard:'لوحة التحكم',buildings:'المباني',assets:'المعدات والأنظمة',maintenance:'سجلات الصيانة',attachments:'المرفقات',reports:'التقارير',contracts:'العقود',users:'المستخدمون',drill:'الحفر التدريجي'};
+  document.getElementById('tb-title').textContent = titles[name]||name;
+  document.getElementById('tb-sub').textContent = CP?.role==='super_admin'?'جميع المراقبات':'مراقبة '+CP?.governorate;
+  const fab = document.getElementById('fab');
+  if(['buildings','assets','maintenance'].includes(name) && canEdit()) fab.classList.remove('hidden');
+  else fab.classList.add('hidden');
+  const actions = {
+    assets:`<button class="icon-btn" onclick="exportCSV()" title="تصدير">📥</button>`,
+    reports:`<button class="icon-btn" onclick="exportCSV()" title="تصدير">📥</button>`,
+  };
+  document.getElementById('tb-actions').innerHTML = actions[name]||'';
+  if(name==='buildings') renderBuildings();
+  if(name==='assets') renderAssets();
+  if(name==='maintenance') loadLogs();
+  if(name==='attachments'){ populateAttSel(); loadAtts(); }
+  if(name==='reports') renderReports();
+  if(name==='contracts') renderContracts();
+  if(name==='users') loadUsers();
+  if(name==='drill') initDrill();
+}
+
+function openFAB(){
+  const page = document.querySelector('.page.active')?.id;
+  if(page==='page-buildings') openAddBldg();
+  else if(page==='page-assets') openAddAsset();
+  else if(page==='page-maintenance') openLog();
+}
+
+// ═══════════════════ DASHBOARD ═══════════════════
+function renderDash(){
+  const va=myAssets(), vb=myBuildings();
+  document.getElementById('dash-loading').classList.add('hidden');
+  document.getElementById('dash-content').classList.remove('hidden');
+  document.getElementById('kpi-b').textContent=vb.length;
+  document.getElementById('kpi-a').textContent=sumQty(va);
+  document.getElementById('kpi-br').textContent=sumQty(va.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition)));
+  document.getElementById('kpi-out').textContent=sumQty(va.filter(a=>a.contract_coverage==='خارج العقد'));
+  // Gov chart
+  const gc=GOVS.map(g=>({g,c:sumQty(va.filter(a=>a.governorate===g))})).filter(x=>x.c>0);
+  const maxG=Math.max(...gc.map(x=>x.c),1);
+  const colors=['#1e40af','#15803d','#b45309','#6d28d9','#0e7490','#be185d'];
+  document.getElementById('ch-gov').innerHTML=gc.map((x,i)=>`
+    <div class="bar-row"><div class="bar-lbl">${x.g}</div>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.round(x.c/maxG*100)}%;background:${colors[GOVS.indexOf(x.g)%6]}"></div></div>
+    <div class="bar-val">${x.c}</div></div>`).join('');
+  // Sys chart
+  const sc=SYSTEMS.map(s=>({s,c:sumQty(va.filter(a=>a.system_type===s))})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c).slice(0,8);
+  const maxS=Math.max(...sc.map(x=>x.c),1);
+  document.getElementById('ch-sys').innerHTML=sc.map(x=>`
+    <div class="bar-row"><div class="bar-lbl">${x.s}</div>
+    <div class="bar-track"><div class="bar-fill" style="width:${Math.round(x.c/maxS*100)}%;background:#0e7490"></div></div>
+    <div class="bar-val">${x.c}</div></div>`).join('');
+  // Donut: condition
+  const condData=[
+    {label:'يعمل بكفاءة',val:sumQty(va.filter(a=>a.condition==='يعمل بكفاءة')),color:'#15803d'},
+    {label:'يعمل مع ملاحظات',val:sumQty(va.filter(a=>a.condition==='يعمل مع ملاحظات')),color:'#b45309'},
+    {label:'معطل',val:sumQty(va.filter(a=>a.condition==='معطل')),color:'#b91c1c'},
+    {label:'تحت الصيانة',val:sumQty(va.filter(a=>a.condition==='تحت الصيانة')),color:'#2563eb'},
+    {label:'متوقف مؤقتاً',val:sumQty(va.filter(a=>a.condition==='متوقف مؤقتاً')),color:'#6d28d9'},
+  ].filter(x=>x.val>0);
+  document.getElementById('ch-donut-cond').innerHTML=buildDonut(condData);
+  // Donut: governorate
+  const govData=GOVS.map((g,i)=>({label:g,val:sumQty(va.filter(a=>a.governorate===g)),color:colors[i%6]})).filter(x=>x.val>0);
+  document.getElementById('ch-donut-gov').innerHTML=buildDonut(govData);
+  // Summary table
+  document.getElementById('dash-summary').innerHTML=GOVS.map(g=>{
+    const cnt=sumQty(va.filter(a=>a.governorate===g)); if(!cnt)return '';
+    const br=sumQty(va.filter(a=>a.governorate===g&&['معطل','متوقف مؤقتاً'].includes(a.condition)));
+    const out=sumQty(va.filter(a=>a.governorate===g&&a.contract_coverage==='خارج العقد'));
+    const bl=vb.filter(b=>b.governorate===g).length;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #f1f5f9">
+      <div><div style="font-weight:700;font-size:13px">${g}</div><div style="font-size:11px;color:var(--text2)">${bl} مبنى · ${cnt} معدة</div></div>
+      <div style="display:flex;gap:6px">
+        ${br>0?`<span class="badge br">${br} معطل</span>`:''}
+        ${out>0?`<span class="badge ba">${out} خارج العقد</span>`:''}
+        ${br===0&&out===0?`<span class="badge bg">✓ طبيعي</span>`:''}
+      </div></div>`;
+  }).join('');
+}
+
+// ═══════════════════ BUILDINGS ═══════════════════
+function renderBuildings(){
+  let list=myBuildings();
+  const gov=document.getElementById('bf-gov').value;
+  const own=document.getElementById('bf-own').value;
+  const q=document.getElementById('bf-q').value.trim().toLowerCase();
+  if(gov) list=list.filter(b=>b.governorate===gov);
+  if(own) list=list.filter(b=>b.ownership===own);
+  if(q) list=list.filter(b=>b.name.toLowerCase().includes(q));
+  document.getElementById('bldg-list').innerHTML=list.length?list.map(b=>{
+    const cnt=sumQty(myAssets().filter(a=>a.building_id===b.id));
+    return `<div class="asset-item" onclick="openBuilding(${b.id})">
+      <div class="asset-header">
+        <div class="asset-sys-icon" style="background:${b.ownership==='حكومي'?'var(--blue-l)':'var(--amber-l)'}">🏢</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(b.name)}</div>
+          <div class="asset-bldg">${esc(b.governorate)} · ${esc(b.supervision||'')}</div>
+        </div>
+      </div>
+      <div class="asset-footer">
+        <span class="badge ${b.ownership==='حكومي'?'bb':'ba'}">${esc(b.ownership)}</span>
+        <span class="badge bx" style="font-size:10px">${esc(b.contract||'—')}</span>
+        <span class="badge bp">${cnt} معدة</span>
+      </div></div>`;
+  }).join('') : `<div class="empty"><div class="ei">🏢</div><p>لا توجد مباني</p></div>`;
+}
+
+function filterByBldg(name){
+  const btn = document.querySelector('.bn-item[data-page="assets"]');
+  if(btn) goPageBN('assets', btn);
+  document.getElementById('af-q').value=name;
+  filterAssets();
+}
+function openBuilding(id){
+  const b = allBuildings.find(x=>x.id===id);
+  if(!b) return;
+  const assets = myAssets().filter(a=>a.building_id===id);
+  const broken = assets.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition)).length;
+  const outside = assets.filter(a=>a.contract_coverage==='خارج العقد').length;
+  showConfirm(
+    b.name,
+    `المحافظة: ${b.governorate} | النوع: ${b.ownership||'—'}
+العقد: ${b.contract||'—'}
+المعدات: ${assets.length} | معطلة: ${broken} | خارج العقد: ${outside}`,
+    ()=>{ filterByBldg(b.name); }
+  );
+  document.getElementById('conf-ok').textContent = 'عرض المعدات';
+}
+
+function openAddBldg(){
+  if(!canEdit()){toast('ليس لديك صلاحية الإضافة','err');return;}
+  autofillBldg();
+  openModal('modal-add-bldg');
+}
+function autofillBldg(){
+  const gov=document.getElementById('nb-gov').value;
+  document.getElementById('nb-contract').value=GOV_CONTRACT[gov]||'—';
+  document.getElementById('nb-sup').value=GOV_SUP[gov]||'—';
+}
+async function addBuilding(){
+  const name=document.getElementById('nb-name').value.trim();
+  if(!name){toast('أدخل اسم المبنى','err');return;}
+  const btn=document.querySelector('#modal-add-bldg .btn-primary');
+  btn.disabled=true; btn.textContent='...جاري الإضافة';
+  try {
+    const gov=document.getElementById('nb-gov').value;
+    const {data,error}=await sb.from('buildings').insert({
+      name, governorate:gov,
+      ownership:document.getElementById('nb-own').value,
+      contract:GOV_CONTRACT[gov],
+      supervision:GOV_SUP[gov],
+      address:document.getElementById('nb-addr').value
+    }).select().single();
+    if(error) throw error;
+    allBuildings.push(data);
+    closeModal('modal-add-bldg');
+    renderBuildings();
+    toast('✅ تم إضافة المبنى');
+    document.getElementById('nb-name').value='';
+  } catch(e){ toast('خطأ: '+e.message,'err');
+  } finally { btn.disabled=false; btn.textContent='➕ إضافة'; }
+}
+
+// ═══════════════════ ASSETS ═══════════════════
+function renderAssets(){
+  filterAssets();
+}
+function filterAssets(){
+  let list=myAssets();
+  const gov=document.getElementById('af-gov').value;
+  const sys=document.getElementById('af-sys').value;
+  const cov=document.getElementById('af-cov').value;
+  const cond=document.getElementById('af-cond').value;
+  const equip=document.getElementById('af-equip').value;
+  const q=document.getElementById('af-q').value.trim().toLowerCase();
+  if(gov) list=list.filter(a=>a.governorate===gov);
+  if(sys) list=list.filter(a=>a.system_type===sys);
+  if(cov) list=list.filter(a=>a.contract_coverage===cov);
+  if(cond) list=list.filter(a=>a.condition===cond);
+  if(q) list=list.filter(a=>((a.equipment_name||'')+(a.brand||'')+(a.building_name||'')+(a.model||'')).toLowerCase().includes(q));
+
+  // Update equipment dropdown based on current gov+sys filter (before equip filter)
+  const equipSel=document.getElementById('af-equip');
+  const currentEquip=equipSel.value;
+  const uniqueEquips=[...new Set(list.map(a=>a.equipment_name||'').filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+  equipSel.innerHTML=`<option value="">كل المعدات (${uniqueEquips.length})</option>`
+    +uniqueEquips.map(e=>`<option value="${esc(e)}" ${e===currentEquip?'selected':''}>${esc(e)}</option>`).join('');
+
+  // Apply equipment filter after updating dropdown
+  if(equip) list=list.filter(a=>a.equipment_name===equip);
+
+  const PAGE = 50;
+  const showList = list.slice(0, PAGE);
+  const hasMore = list.length > PAGE;
+  document.getElementById('af-count').textContent=`عدد النتائج: ${list.length} صف (${sumQty(list)} وحدة) من أصل ${sumQty(myAssets())} وحدة`;
+  window._filteredAssets = list;
+  document.getElementById('assets-list').innerHTML=list.length?showList.map(a=>`
+    <div class="asset-item" onclick="openAsset(${a.id})">
+      <div class="asset-header">
+        <div class="asset-sys-icon">${SYS_ICONS[a.system_type]||'⚙️'}</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(a.equipment_name)}</div>
+          <div class="asset-bldg">${esc(a.building_name||'')} · ${esc(a.brand||'')}</div>
+        </div>
+        <span class="badge ${COND_BADGE[a.condition]||'bx'}" style="flex-shrink:0"><span class="status-dot ${COND_DOT[a.condition]||'s-x'}"></span>${esc(a.condition)}</span>
+      </div>
+      <div class="asset-footer">
+        <span class="badge bb" style="font-size:10px">${esc(a.system_type||'—')}</span>
+        <span class="badge ${a.contract_coverage==='داخل العقد'?'bg':'br'}">${esc(a.contract_coverage||'—')}</span>
+        <span class="badge bx">العدد: ${a.quantity||1}</span>
+      </div></div>`).join('') + (hasMore ? `<div style="padding:16px;text-align:center"><button class="btn" onclick="loadMoreAssets()" style="width:100%">تحميل المزيد (${list.length - PAGE} متبقي)</button></div>` : '') : `<div class="empty"><div class="ei">⚙️</div><p>لا توجد معدات بهذه المعايير</p></div>`;
+}
+
+function openAsset(id){
+  const a=allAssets.find(x=>x.id===id);
+  if(!a) return;
+  editAssetId=id;
+  document.getElementById('ma-title').textContent=a.equipment_name;
+  document.getElementById('ma-id').value=id;
+  // Detail tab
+  document.getElementById('ma-detail-content').innerHTML=`
+    <div class="detail-row"><div class="detail-lbl">المبنى</div><div class="detail-val">${esc(a.building_name||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">المحافظة</div><div class="detail-val">${esc(a.governorate||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">النظام</div><div class="detail-val"><span class="badge bb">${esc(a.system_type||'—')}</span></div></div>
+    <div class="detail-row"><div class="detail-lbl">الماركة</div><div class="detail-val">${esc(a.brand||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">النوع / الموديل</div><div class="detail-val">${esc(a.model||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">العدد</div><div class="detail-val">${a.quantity||1}</div></div>
+    <div class="detail-row"><div class="detail-lbl">سنة الصنع</div><div class="detail-val">${esc(a.manufacture_year||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">الحالة</div><div class="detail-val"><span class="badge ${COND_BADGE[a.condition]||'bx'}">${esc(a.condition||'—')}</span></div></div>
+    <div class="detail-row"><div class="detail-lbl">التغطية</div><div class="detail-val"><span class="badge ${a.contract_coverage==='داخل العقد'?'bg':'br'}">${esc(a.contract_coverage||'—')}</span></div></div>
+    <div class="detail-row"><div class="detail-lbl">الوكيل</div><div class="detail-val">${esc(a.agent_name||'—')}</div></div>
+    <div class="detail-row"><div class="detail-lbl">هاتف الوكيل</div><div class="detail-val" dir="ltr">${esc(a.agent_phone||'—')}</div></div>
+    ${a.original_notes?`<div class="detail-row"><div class="detail-lbl">ملاحظات</div><div class="detail-val" style="font-size:12px;color:var(--text2)">${esc(a.original_notes)}</div></div>`:''}`;
+  // Edit tab
+  document.getElementById('me-name').value=a.equipment_name||'';
+  document.getElementById('me-brand').value=a.brand||'';
+  document.getElementById('me-model').value=a.model||'';
+  document.getElementById('me-qty').value=a.quantity||1;
+  document.getElementById('me-year').value=a.manufacture_year||'';
+  document.getElementById('me-notes').value=a.extra_notes||'';
+  document.getElementById('me-cond').value=a.condition||'يعمل بكفاءة';
+  document.getElementById('me-cover').value=a.contract_coverage||'داخل العقد';
+  document.getElementById('me-cond-note').value=a.condition_note||'';
+  document.getElementById('me-agent').value=a.agent_name||'';
+  document.getElementById('me-agent-phone').value=a.agent_phone||'';
+  document.getElementById('me-agent-note').value=a.agent_notes||'';
+  // Reset tabs
+  document.querySelectorAll('#modal-asset .tab').forEach((t,i)=>t.classList.toggle('active',i===0));
+  document.querySelectorAll('#modal-asset .tab-panel').forEach((p,i)=>p.classList.toggle('active',i===0));
+  openModal('modal-asset');
+}
+
+async function saveAsset(){
+  if(!canEdit()){toast('ليس لديك صلاحية التعديل','err');return;}
+  const btn=document.querySelector('#modal-asset .btn-primary');
+  btn.disabled=true; btn.textContent='...جاري الحفظ';
+  try {
+    const id=editAssetId;
+    const upd={
+      equipment_name:document.getElementById('me-name').value,
+      brand:document.getElementById('me-brand').value,
+      model:document.getElementById('me-model').value,
+      quantity:+document.getElementById('me-qty').value||1,
+      manufacture_year:document.getElementById('me-year').value,
+      extra_notes:document.getElementById('me-notes').value,
+      agent_notes:document.getElementById('me-agent-note').value,
+      condition:document.getElementById('me-cond').value,
+      contract_coverage:document.getElementById('me-cover').value,
+      condition_note:document.getElementById('me-cond-note').value,
+      agent_name:document.getElementById('me-agent').value,
+      agent_phone:document.getElementById('me-agent-phone').value,
+      updated_at:new Date().toISOString()
+    };
+    const {error}=await sb.from('assets').update(upd).eq('id',id);
+    if(error) throw error;
+    const idx=allAssets.findIndex(a=>a.id===id);
+    if(idx>-1) allAssets[idx]={...allAssets[idx],...upd};
+    closeModal('modal-asset');
+    filterAssets();
+    toast('✅ تم حفظ التعديلات');
+  } catch(e){ toast('خطأ: '+e.message,'err');
+  } finally { btn.disabled=false; btn.textContent='💾 حفظ'; }
+}
+
+function confirmDeleteAsset(){
+  if(!isAdmin()){toast('ليس لديك صلاحية الحذف','err');return;}
+  showConfirm('حذف المعدة','هل تريد حذف هذه المعدة نهائياً؟ لا يمكن التراجع.',async()=>{
+    const {error}=await sb.from('assets').delete().eq('id',editAssetId);
+    if(error){toast('خطأ: '+error.message,'err');return;}
+    allAssets=allAssets.filter(a=>a.id!==editAssetId);
+    closeModal('modal-asset');
+    filterAssets();
+    toast('🗑️ تم حذف المعدة');
+  });
+}
+
+function openAddAsset(){
+  if(!canEdit()){toast('ليس لديك صلاحية الإضافة','err');return;}
+  document.getElementById('na-bldg').innerHTML=myBuildings().map(b=>`<option value="${b.id}">${esc(b.name)}</option>`).join('');
+  openModal('modal-add-asset');
+}
+
+async function addAsset(){
+  const name=document.getElementById('na-name').value.trim();
+  if(!name){toast('أدخل اسم المعدة','err');return;}
+  const btn=document.querySelector('#modal-add-asset .btn-primary');
+  btn.disabled=true; btn.textContent='...جاري الإضافة';
+  try {
+    const bldgId=+document.getElementById('na-bldg').value;
+    const bldg=allBuildings.find(b=>b.id===bldgId)||{};
+    const {data,error}=await sb.from('assets').insert({
+      building_id:bldgId,
+      building_name:bldg.name,
+      governorate:bldg.governorate,
+      supervision:bldg.supervision,
+      ownership:bldg.ownership,
+      system_type:document.getElementById('na-sys').value,
+      equipment_name:name,
+      brand:document.getElementById('na-brand').value,
+      model:document.getElementById('na-model').value,
+      quantity:+document.getElementById('na-qty').value||1,
+      manufacture_year:document.getElementById('na-year').value,
+      agent_name:document.getElementById('na-agent').value,
+      agent_phone:document.getElementById('na-phone').value,
+      contract_coverage:document.getElementById('na-cover').value,
+      contract:bldg.contract,
+      original_notes:document.getElementById('na-notes').value,
+      condition:'يعمل بكفاءة'
+    }).select().single();
+    if(error) throw error;
+    allAssets.push({...data,
+      building_name:bldg.name||'—',
+      governorate:bldg.governorate||'—',
+      supervision:bldg.supervision||'—',
+    });
+    closeModal('modal-add-asset');
+    filterAssets();
+    renderDash();
+    toast('✅ تم إضافة المعدة');
+    ['na-name','na-brand','na-model','na-year','na-agent','na-phone','na-notes'].forEach(id=>document.getElementById(id).value='');
+  } catch(e){ toast('خطأ: '+e.message,'err');
+  } finally { btn.disabled=false; btn.textContent='➕ إضافة'; }
+}
+
+// ═══════════════════ MAINTENANCE ═══════════════════
+async function loadLogs(){
+  document.getElementById('logs-list').innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  const myAssetIds = myAssets().map(a=>a.id);
+  if(!myAssetIds.length){
+    document.getElementById('logs-list').innerHTML='<div class="empty"><div class="ei">🔧</div><p>لا توجد سجلات بعد</p></div>';
+    return;
+  }
+  const q_text = document.getElementById('lf-q')?.value.trim().toLowerCase()||'';
+  const q_from = document.getElementById('lf-from')?.value||'';
+  const q_to   = document.getElementById('lf-to')?.value||'';
+  let query = sb.from('maintenance_logs').select('*').in('asset_id',myAssetIds).order('log_date',{ascending:false}).limit(100);
+  if(q_from) query = query.gte('log_date', q_from);
+  if(q_to)   query = query.lte('log_date', q_to);
+  const {data,error} = await query;
+  if(error){
+    document.getElementById('logs-list').innerHTML=`
+      <div class="empty">
+        <div class="ei">⚠️</div>
+        <p>فشل تحميل السجلات<br><small style="color:var(--red)">${error.message}</small></p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="loadLogs()">🔄 إعادة المحاولة</button>
+      </div>`;
+    return;
+  }
+  let logs = data||[];
+  if(q_text) logs = logs.filter(l=>((l.asset_name||'')+(l.technician||'')+(l.description||'')).toLowerCase().includes(q_text));
+  document.getElementById('logs-list').innerHTML=logs.length?logs.map(l=>`
+    <div class="asset-item">
+      <div class="asset-header">
+        <div class="asset-sys-icon" style="background:var(--amber-l)">🔧</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(l.asset_name||'—')}</div>
+          <div class="asset-bldg">${esc(l.building_name||'')} · ${esc(l.log_date)}</div>
+        </div>
+        <span class="badge ${COND_BADGE[l.condition_after]||'bx'}">${esc(l.condition_after||'—')}</span>
+      </div>
+      <div style="padding:10px 14px;font-size:12px;color:var(--text2);border-top:1px solid #f1f5f9">
+        <div>${esc(l.description)}</div>
+        ${l.work_done?`<div style="margin-top:4px;color:var(--green)">✓ ${esc(l.work_done)}</div>`:''}
+        ${l.technician?`<div style="margin-top:4px">الفني: ${esc(l.technician)} ${l.cost>0?'· التكلفة: '+l.cost+' د.ك':''}</div>`:''}
+      </div></div>`).join(''):
+    `<div class="empty"><div class="ei">🔧</div><p>لا توجد سجلات بعد</p></div>`;
+}
+
+function openLog(){
+  if(!canEdit()){toast('ليس لديك صلاحية إضافة سجل','err');return;}
+  document.getElementById('ml-asset').innerHTML=myAssets().map(a=>`<option value="${a.id}">${esc(a.equipment_name)} — ${esc(a.building_name||'')}</option>`).join('');
+  openModal('modal-log');
+}
+
+async function saveLog(){
+  const desc=document.getElementById('ml-desc').value.trim();
+  if(!desc){toast('أدخل وصف العطل','err');return;}
+  const btn=document.querySelector('#modal-log .btn-primary');
+  btn.disabled=true; btn.textContent='...جاري الحفظ';
+  try {
+    const sel=document.getElementById('ml-asset');
+    const aId=+sel.value;
+    const a=allAssets.find(x=>x.id===aId);
+    const cond=document.getElementById('ml-cond').value;
+    const {error}=await sb.from('maintenance_logs').insert({
+      asset_id:aId, asset_name:a?.equipment_name||'—',
+      building_name:a?.building_name||'—',
+      supervision:a?.supervision||'—',
+      log_date:document.getElementById('ml-date').value||today(),
+      description:desc,
+      work_done:document.getElementById('ml-work').value,
+      technician:document.getElementById('ml-tech').value,
+      cost:+document.getElementById('ml-cost').value||0,
+      condition_after:cond,
+      created_by:CU.id
+    });
+    if(error) throw error;
+    await sb.from('assets').update({condition:cond,updated_at:new Date().toISOString()}).eq('id',aId);
+    if(a) a.condition=cond;
+    closeModal('modal-log');
+    loadLogs();
+    toast('✅ تم حفظ سجل الصيانة');
+    ['ml-desc','ml-work','ml-tech'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('ml-cost').value='0';
+  } catch(e){ toast('خطأ: '+e.message,'err');
+  } finally { btn.disabled=false; btn.textContent='💾 حفظ السجل'; }
+}
+
+// ═══════════════════ ATTACHMENTS ═══════════════════
+function populateAttSel(){
+  document.getElementById('att-asset-sel').innerHTML=myAssets().map(a=>`<option value="${a.id}">${esc(a.equipment_name)} — ${esc(a.building_name||'')}</option>`).join('');
+}
+function handleFiles(files){
+  for(const f of files){
+    if(f.size>20*1024*1024){toast('الملف أكبر من 20MB','err');continue;}
+    pendingFiles.push(f);
+  }
+  renderPending();
+}
+function renderPending(){
+  const icons={'image/jpeg':'🖼️','image/png':'🖼️','application/pdf':'📄'};
+  document.getElementById('att-pending').innerHTML=pendingFiles.map((f,i)=>`
+    <div class="att-item">
+      <span class="att-icon">${icons[f.type]||'📁'}</span>
+      <div class="att-info"><div class="att-name">${f.name}</div><div class="att-sub">${Math.round(f.size/1024)} KB</div></div>
+      <button onclick="pendingFiles.splice(${i},1);renderPending()" style="background:none;border:none;cursor:pointer;font-size:18px;color:var(--red)">×</button>
+    </div>`).join('');
+}
+async function uploadFiles(){
+  if(!pendingFiles.length){toast('اختر ملفاً أولاً','err');return;}
+  const aId=+document.getElementById('att-asset-sel').value;
+  const bucket=document.getElementById('att-bucket').value;
+  const a=allAssets.find(x=>x.id===aId);
+  let uploaded=0;
+  for(const f of pendingFiles){
+    const path=`assets/${aId}/${Date.now()}_${f.name}`;
+    const {error:upErr}=await sb.storage.from(bucket).upload(path,f,{contentType:f.type});
+    if(upErr){toast('فشل رفع '+f.name+': '+upErr.message,'err');continue;}
+    await sb.from('attachments').insert({
+      asset_id:aId, asset_name:a?.equipment_name||'—',
+      building_name:a?.building_name||'—',
+      file_name:f.name, storage_path:path,
+      file_type:f.type, file_size:Math.round(f.size/1024),
+      bucket, uploaded_by:CU.id
+    });
+    uploaded++;
+  }
+  pendingFiles=[];renderPending();
+  loadAtts();
+  toast(`✅ تم رفع ${uploaded} ملف`);
+}
+async function loadAtts(){
+  document.getElementById('att-list').innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  const {data,error}=await sb.from('attachments').select('*').order('created_at',{ascending:false}).limit(50);
+  if(error){
+    document.getElementById('att-list').innerHTML=`
+      <div class="empty">
+        <div class="ei">⚠️</div>
+        <p>فشل تحميل المرفقات<br><small style="color:var(--red)">${error.message}</small></p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="loadAtts()">🔄 إعادة المحاولة</button>
+      </div>`;
+    return;
+  }
+  const atts=data||[];
+  // Get signed URLs for all attachments
+  const attItems = await Promise.all(atts.map(async a=>{
+    let url = '';
+    try {
+      const bucket = a.bucket || 'asset-images';
+      const {data:urlData} = await sb.storage.from(bucket).createSignedUrl(a.storage_path, 3600);
+      url = urlData?.signedUrl || '';
+    } catch(e){ url=''; }
+    const icon = a.file_type?.startsWith('image') ? '🖼️' : a.file_type?.includes('pdf') ? '📄' : '📁';
+    return `<div class="att-item">
+      <span class="att-icon">${icon}</span>
+      <div class="att-info">
+        <div class="att-name">${esc(a.file_name)}</div>
+        <div class="att-sub">${esc(a.asset_name||'—')} · ${a.file_size||0} KB · ${esc((a.created_at||'').slice(0,10))}</div>
+      </div>
+      ${url ? `<a href="${url}" target="_blank" class="btn btn-ghost" style="padding:5px 10px;font-size:12px;flex-shrink:0">عرض ↗</a>` : ''}
+      ${url ? `<a href="${url}" download="${esc(a.file_name)}" class="btn btn-ghost" style="padding:5px 10px;font-size:12px;flex-shrink:0">⬇️</a>` : ''}
+    </div>`;
+  }));
+  document.getElementById('att-list').innerHTML=attItems.length?attItems.join('') : `<div class="empty"><div class="ei">📎</div><p>لا توجد مرفقات</p></div>`;
+}
+
+// ═══════════════════ REPORTS ═══════════════════
+function renderReports(){
+  const va=myAssets();
+  // Condition per gov
+  document.getElementById('rp-cond').innerHTML=GOVS.map(g=>{
+    const total=sumQty(va.filter(a=>a.governorate===g)); if(!total) return '';
+    const ok=sumQty(va.filter(a=>a.governorate===g&&a.condition==='يعمل بكفاءة'));
+    const pct=Math.round(ok/total*100);
+    return `<div class="bar-row"><div class="bar-lbl">${g}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${pct>=80?'#15803d':pct>=50?'#b45309':'#b91c1c'}"></div></div>
+      <div class="bar-val">${pct}%</div></div>`;
+  }).join('');
+  // Outside per gov
+  document.getElementById('rp-out').innerHTML=GOVS.map(g=>{
+    const total=va.filter(a=>a.governorate===g).length; if(!total) return '';
+    const out=sumQty(va.filter(a=>a.governorate===g&&a.contract_coverage==='خارج العقد'));
+    const pct=Math.round(out/total*100);
+    return `<div class="bar-row"><div class="bar-lbl">${g}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.max(pct,1)}%;background:${pct>20?'#b91c1c':pct>10?'#b45309':'#1e40af'}"></div></div>
+      <div class="bar-val">${out}</div></div>`;
+  }).join('');
+  // Systems
+  document.getElementById('rp-sys-list').innerHTML=SYSTEMS.map(s=>{
+    const total=sumQty(va.filter(a=>a.system_type===s)); if(!total) return '';
+    return `<div class="card"><div class="card-head"><h3>${SYS_ICONS[s]||'⚙️'} ${s}</h3><span class="badge bb">${total}</span></div>
+      <div class="card-body">${GOVS.map(g=>{
+        const c=sumQty(va.filter(a=>a.system_type===s&&a.governorate===g)); if(!c) return '';
+        return `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px"><span>${g}</span><strong>${c}</strong></div>`;
+      }).join('')}</div></div>`;
+  }).join('');
+  renderOutside();
+}
+function renderOutside(){
+  const va=myAssets();
+  const gov=document.getElementById('ro-gov').value;
+  const sys=document.getElementById('ro-sys').value;
+  let list=va.filter(a=>a.contract_coverage==='خارج العقد');
+  if(gov) list=list.filter(a=>a.governorate===gov);
+  if(sys) list=list.filter(a=>a.system_type===sys);
+  document.getElementById('rp-out-list').innerHTML=list.length?list.map(a=>`
+    <div class="asset-item">
+      <div class="asset-header">
+        <div class="asset-sys-icon">${SYS_ICONS[a.system_type]||'⚙️'}</div>
+        <div class="asset-info">
+          <div class="asset-name">${a.equipment_name}</div>
+          <div class="asset-bldg">${a.building_name||''} · ${a.governorate}</div>
+        </div>
+        <span class="badge ${COND_BADGE[a.condition]||'bx'}">${a.condition}</span>
+      </div>
+      <div class="asset-footer">
+        <span class="badge bb" style="font-size:10px">${a.system_type}</span>
+        <span class="badge br">خارج العقد</span>
+      </div></div>`).join('') : `<div class="empty"><div class="ei">✅</div><p>لا توجد معدات خارج العقد</p></div>`;
+}
+
+// ═══════════════════ CONTRACTS ═══════════════════
+function renderContracts(){
+  const va=myAssets();
+  const conts=[
+    {name:'عقد الفروانية والجهراء',govs:['الفروانية','الجهراء'],color:'var(--blue)'},
+    {name:'عقد العاصمة وحولي',govs:['العاصمة','حولي'],color:'var(--green)'},
+    {name:'عقد الأحمدي ومبارك الكبير',govs:['الأحمدي','مبارك الكبير'],color:'var(--amber)'}
+  ];
+  document.getElementById('contracts-content').innerHTML=conts.map(c=>{
+    const inside=sumQty(va.filter(a=>c.govs.includes(a.governorate)&&a.contract_coverage==='داخل العقد'));
+    const outside=sumQty(va.filter(a=>c.govs.includes(a.governorate)&&a.contract_coverage==='خارج العقد'));
+    const total=inside+outside;
+    const bldgs=[...new Set(va.filter(a=>c.govs.includes(a.governorate)).map(a=>a.building_name))].length;
+    return `<div class="card" style="border-top:3px solid ${c.color}">
+      <div class="card-head"><h3>📝 ${c.name}</h3></div>
+      <div class="card-body">
+        <div class="detail-row"><div class="detail-lbl">المحافظات</div><div class="detail-val">${c.govs.join(' · ')}</div></div>
+        <div class="detail-row"><div class="detail-lbl">المباني</div><div class="detail-val">${bldgs}</div></div>
+        <div class="detail-row"><div class="detail-lbl">إجمالي المعدات</div><div class="detail-val"><strong>${total}</strong></div></div>
+        <div class="detail-row"><div class="detail-lbl">داخل العقد</div><div class="detail-val"><span class="badge bg">${inside}</span></div></div>
+        <div class="detail-row"><div class="detail-lbl">خارج العقد</div><div class="detail-val"><span class="badge br">${outside}</span></div></div>
+      </div></div>`;
+  }).join('');
+}
+
+// ═══════════════════ USERS ═══════════════════
+async function loadUsers(){
+  if(CP?.role !== 'super_admin'){
+    document.getElementById('users-list').innerHTML='<div class="empty"><div class="ei">🔒</div><p>صلاحية المدير فقط</p></div>';
+    return;
+  }
+  const {data,error}=await sb.from('profiles').select('*').order('created_at');
+  if(error){
+    document.getElementById('users-list').innerHTML=`
+      <div class="empty">
+        <div class="ei">⚠️</div>
+        <p>فشل تحميل المستخدمين<br><small style="color:var(--red)">${error.message}</small></p>
+        <button class="btn btn-primary" style="margin-top:12px" onclick="loadUsers()">🔄 إعادة المحاولة</button>
+      </div>`;
+    return;
+  }
+  const users=data||[];
+  document.getElementById('users-list').innerHTML=`
+    <button class="btn btn-primary" style="width:100%;margin-bottom:12px" onclick="openModal('modal-user')">➕ إضافة مستخدم جديد</button>
+    ${users.map(u=>`
+    <div class="asset-item">
+      <div class="asset-header">
+        <div class="asset-sys-icon" style="background:var(--blue-l);font-weight:700;font-size:18px;color:var(--blue)">${esc((u.full_name||'م').charAt(0))}</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(u.full_name||'—')}</div>
+          <div class="asset-bldg">${esc(u.governorate||'كل المراقبات')}</div>
+        </div>
+        <span class="badge ${u.role==='super_admin'?'bb':u.role==='muraqi'?'bg':'bx'}">${esc(ROLE_LABEL[u.role]||u.role)}</span>
+      </div></div>`).join('')}`;
+}
+
+function toggleGov(){
+  const role=document.getElementById('nu-role').value;
+  document.getElementById('nu-gov-row').style.display=role==='super_admin'?'none':'block';
+}
+
+async function addUser(){
+  const name     = document.getElementById('nu-name').value.trim();
+  const username = document.getElementById('nu-username').value.trim().toLowerCase().replace(/[^a-z0-9._]/g,'');
+  const pass     = document.getElementById('nu-pass').value;
+  const phone    = document.getElementById('nu-phone').value.trim();
+  const role     = document.getElementById('nu-role').value;
+  const gov      = document.getElementById('nu-gov').value;
+
+  if(!name){toast('أدخل الاسم الكامل','err');return;}
+  if(!username){toast('أدخل اسم المستخدم بالإنجليزي','err');return;}
+  if(username.length<3){toast('اسم المستخدم 3 أحرف على الأقل','err');return;}
+  if(!pass||pass.length<6){toast('كلمة المرور 6 أحرف على الأقل','err');return;}
+
+  const btn = document.getElementById('btn-add-user');
+  btn.disabled=true; btn.textContent='...جاري الإضافة';
+
+  try {
+    // Check username not taken
+    const {data:existing} = await sb.from('profiles')
+      .select('id').eq('username', username).maybeSingle();
+    if(existing) throw new Error('اسم المستخدم مستخدم مسبقاً — اختر اسماً آخر');
+
+    // Generate hidden email — user never sees this
+    const hiddenEmail = username + '.' + Date.now() + '@sys.internal';
+
+    // Create auth user
+    const {data, error} = await sb.auth.signUp({
+      email: hiddenEmail,
+      password: pass,
+      options: { data: { full_name: name, username: username } }
+    });
+
+    if(error){
+      if(error.message?.includes('already')) throw new Error('اسم المستخدم مستخدم مسبقاً');
+      throw error;
+    }
+
+    const userId = data.user?.id;
+    if(!userId) throw new Error('لم يتم إنشاء المستخدم');
+
+    // Map supervision name → governorate for enum
+    const MUR_TO_GOV = {
+      'مراقبة خدمات الفروانية':     'الفروانية',
+      'مراقبة خدمات الجهراء':       'الجهراء',
+      'مراقبة خدمات الأحمدي':       'الأحمدي',
+      'مراقبة خدمات مبارك الكبير':  'مبارك الكبير',
+      'مراقبة الصيانة والتشغيل':    'العاصمة',
+    };
+    const govVal = role==='super_admin' ? null : (MUR_TO_GOV[gov] || gov);
+    // Map role to enum value
+    const ROLE_MAP = {'super_admin':'super_admin','muraqi':'admin','head':'user','user':'user'};
+    const roleVal = ROLE_MAP[role] || role;
+    const {error:pErr} = await sb.from('profiles').upsert({
+      id:          userId,
+      full_name:   name,
+      role:        roleVal,
+      governorate: govVal,
+      phone:       phone||null,
+      username:    username,
+      login_email: hiddenEmail,
+    });
+    if(pErr) throw pErr;
+
+    closeModal('modal-user');
+    loadUsers();
+    toast('✅ تم إضافة ' + name + ' بنجاح');
+    ['nu-name','nu-username','nu-pass','nu-phone'].forEach(id=>{
+      document.getElementById(id).value='';
+    });
+  } catch(e){
+    toast('خطأ: ' + (e.message||'مشكلة غير معروفة'), 'err');
+    console.error('addUser error:', e);
+  } finally {
+    btn.disabled=false; btn.textContent='➕ إضافة';
+  }
+}
+
+// ═══════════════════ LOAD MORE ═══════════════════
+function loadMoreAssets(){
+  const list = window._filteredAssets || [];
+  const current = document.querySelectorAll('#assets-list .asset-item').length;
+  const more = list.slice(current, current+50);
+  const btn = document.querySelector('#assets-list button');
+  if(btn) btn.closest('div').remove();
+  const remaining = list.length - current - more.length;
+  const newHTML = more.map(a=>`
+    <div class="asset-item" onclick="openAsset(${a.id})">
+      <div class="asset-header">
+        <div class="asset-sys-icon">${SYS_ICONS[a.system_type]||'⚙️'}</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(a.equipment_name)}</div>
+          <div class="asset-bldg">${esc(a.building_name||'')} · ${esc(a.brand||'')}</div>
+        </div>
+        <span class="badge ${COND_BADGE[a.condition]||'bx'}" style="flex-shrink:0"><span class="status-dot ${COND_DOT[a.condition]||'s-x'}"></span>${esc(a.condition)}</span>
+      </div>
+      <div class="asset-footer">
+        <span class="badge bb" style="font-size:10px">${esc(a.system_type||'—')}</span>
+        <span class="badge ${a.contract_coverage==='داخل العقد'?'bg':'br'}">${esc(a.contract_coverage||'—')}</span>
+        <span class="badge bx">العدد: ${a.quantity||1}</span>
+      </div></div>`).join('');
+  const moreBtn = remaining > 0 ? `<div style="padding:16px;text-align:center"><button class="btn" onclick="loadMoreAssets()" style="width:100%">تحميل المزيد (${remaining} متبقي)</button></div>` : '';
+  document.getElementById('assets-list').insertAdjacentHTML('beforeend', newHTML + moreBtn);
+}
+
+// ═══════════════════ GLOBAL SEARCH ═══════════════════
+function openSearch(){
+  document.getElementById('search-overlay').classList.remove('hidden');
+  setTimeout(()=>document.getElementById('global-search-inp').focus(),100);
+}
+function closeSearch(e){
+  if(!e||e.target===document.getElementById('search-overlay')){
+    document.getElementById('search-overlay').classList.add('hidden');
+    document.getElementById('global-search-inp').value='';
+    document.getElementById('search-results').innerHTML='<div class="empty" style="padding:2rem"><div class="ei" style="font-size:32px">🔍</div><p>اكتب للبحث...</p></div>';
+  }
+}
+function runSearch(q){
+  q = q.trim().toLowerCase();
+  const res = document.getElementById('search-results');
+  if(!q){ res.innerHTML='<div class="empty" style="padding:2rem"><div class="ei" style="font-size:32px">🔍</div><p>اكتب للبحث...</p></div>'; return; }
+  const assets = myAssets().filter(a=>((a.equipment_name||'')+(a.brand||'')+(a.building_name||'')+(a.system_type||'')).toLowerCase().includes(q)).slice(0,8);
+  const bldgs  = myBuildings().filter(b=>(b.name||'').toLowerCase().includes(q)).slice(0,4);
+  if(!assets.length && !bldgs.length){ res.innerHTML='<div class="empty" style="padding:2rem"><p>لا توجد نتائج</p></div>'; return; }
+  let html='';
+  if(assets.length){
+    html+=`<div style="padding:6px 16px;font-size:11px;font-weight:700;color:var(--text2)">⚙️ المعدات</div>`;
+    html+=assets.map(a=>`
+      <div onclick="closeSearch();openAsset(${a.id})" style="padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:10px;border-bottom:1px solid #f1f5f9" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+        <span style="font-size:20px">${SYS_ICONS[a.system_type]||'⚙️'}</span>
+        <div><div style="font-size:13px;font-weight:600">${esc(a.equipment_name)}</div>
+        <div style="font-size:11px;color:var(--text2)">${esc(a.building_name||'')} · ${esc(a.system_type||'')}</div></div>
+        <span class="badge ${COND_BADGE[a.condition]||'bx'}" style="margin-right:auto">${esc(a.condition)}</span>
+      </div>`).join('');
+  }
+  if(bldgs.length){
+    html+=`<div style="padding:6px 16px;font-size:11px;font-weight:700;color:var(--text2);margin-top:4px">🏢 المباني</div>`;
+    html+=bldgs.map(b=>`
+      <div onclick="closeSearch();filterByBldg('${esc(b.name)}')" style="padding:10px 16px;cursor:pointer;display:flex;align-items:center;gap:10px" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background=''">
+        <span style="font-size:20px">🏢</span>
+        <div><div style="font-size:13px;font-weight:600">${esc(b.name)}</div>
+        <div style="font-size:11px;color:var(--text2)">${esc(b.governorate||'')} · ${esc(b.supervision||'')}</div></div>
+      </div>`).join('');
+  }
+  res.innerHTML = html;
+}
+
+// ═══════════════════ DONUT CHART ═══════════════════
+function buildDonut(data){
+  if(!data.length) return '<div class="empty" style="padding:1rem"><p>لا توجد بيانات</p></div>';
+  const total = data.reduce((s,x)=>s+x.val,0);
+  const r=52, cx=60, cy=60, strokeW=18;
+  let offset=0;
+  const circumference = 2*Math.PI*r;
+  const slices = data.map(d=>{
+    const pct = d.val/total;
+    const dash = pct * circumference;
+    const gap  = circumference - dash;
+    const slice = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${d.color}" stroke-width="${strokeW}"
+      stroke-dasharray="${dash.toFixed(2)} ${gap.toFixed(2)}"
+      stroke-dashoffset="${(-offset * circumference).toFixed(2)}"
+      style="transition:stroke-dashoffset .4s"/>`;
+    offset += pct;
+    return slice;
+  }).join('');
+  const legend = data.map(d=>`
+    <div class="donut-leg-item">
+      <div class="donut-dot" style="background:${d.color}"></div>
+      <div class="donut-leg-name">${d.label}</div>
+      <div class="donut-leg-val">${d.val}</div>
+    </div>`).join('');
+  return `<div class="donut-wrap">
+    <svg class="donut-svg" width="120" height="120" viewBox="0 0 120 120" style="transform:rotate(-90deg)">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="#f1f5f9" stroke-width="${strokeW}"/>
+      ${slices}
+      <text x="${cx}" y="${cy+5}" text-anchor="middle" fill="var(--text)" font-size="14" font-weight="800" style="transform:rotate(90deg);transform-origin:${cx}px ${cy}px">${total}</text>
+    </svg>
+    <div class="donut-legend">${legend}</div>
+  </div>`;
+}
+
+// ═══════════════════ DRILL DOWN ═══════════════════
+let drillPath = []; // [{level:'gov'|'bldg'|'sys', value, label}]
+
+function initDrill(){
+  drillPath = [];
+  renderDrillLevel();
+}
+
+function renderDrillLevel(){
+  const va = myAssets();
+  const vb = myBuildings();
+  const bc = document.getElementById('drill-bc');
+  const list = document.getElementById('drill-list');
+  const result = document.getElementById('drill-result');
+  const kpiEl = document.getElementById('drill-kpi');
+  result.style.display='none';
+  kpiEl.style.display='none';
+
+  // Breadcrumb
+  const bcItems = [{label:'الكل', idx:-1}, ...drillPath.map((p,i)=>({label:p.label,idx:i}))];
+  bc.innerHTML = bcItems.map((b,i)=>i<bcItems.length-1
+    ? `<button class="bc-btn" onclick="drillBack(${b.idx})">${b.label}</button><span class="bc-sep">›</span>`
+    : `<button class="bc-btn" style="background:var(--blue);color:#fff;cursor:default">${b.label}</button>`
+  ).join('');
+
+  // Filter assets based on path
+  let filtered = [...va];
+  let filteredBldgs = [...vb];
+  for(const p of drillPath){
+    if(p.level==='gov'){
+      filtered = filtered.filter(a=>a.governorate===p.value);
+      filteredBldgs = filteredBldgs.filter(b=>b.governorate===p.value);
+    }
+    if(p.level==='bldg'){
+      const bId = allBuildings.find(b=>b.name===p.value)?.id;
+      filtered = filtered.filter(a=>a.building_id===bId);
+    }
+    if(p.level==='sys') filtered = filtered.filter(a=>a.system_type===p.value);
+  }
+
+  const level = drillPath.length;
+
+  if(level===3){
+    // Final level — show result
+    showDrillResult(filtered);
+    return;
+  }
+
+  // KPI for current scope
+  if(level>0){
+    kpiEl.style.display='grid';
+    kpiEl.innerHTML=`
+      <div class="kpi c-blue"><div class="kpi-val">${filteredBldgs.length}</div><div class="kpi-lbl">🏢 المباني</div></div>
+      <div class="kpi c-green"><div class="kpi-val">${sumQty(filtered)}</div><div class="kpi-lbl">⚙️ المعدات</div></div>
+      <div class="kpi c-red"><div class="kpi-val">${sumQty(filtered.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition)))}</div><div class="kpi-lbl">🔴 معطلة</div></div>
+      <div class="kpi c-amber"><div class="kpi-val">${sumQty(filtered.filter(a=>a.contract_coverage==='خارج العقد'))}</div><div class="kpi-lbl">📋 خارج العقد</div></div>`;
+  }
+
+  // Build items for next level
+  let items=[];
+  if(level===0){
+    items = GOVS.map(g=>({
+      label:g, icon:'🗺️', bg:'var(--blue-l)',
+      cnt:sumQty(filtered.filter(a=>a.governorate===g)),
+      bldgs:filteredBldgs.filter(b=>b.governorate===g).length,
+      level:'gov', value:g
+    })).filter(x=>x.cnt>0);
+  } else if(level===1){
+    const bldgsHere = [...new Set(filtered.map(a=>a.building_name||'—'))];
+    items = bldgsHere.map(name=>{
+      const bAssets=filtered.filter(a=>a.building_name===name);
+      const bObj=allBuildings.find(b=>b.name===name);
+      return {
+        label:name, icon:'🏢', bg:bObj?.ownership==='حكومي'?'var(--blue-l)':'var(--amber-l)',
+        cnt:sumQty(bAssets), bldgs:null,
+        broken:sumQty(bAssets.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition))),
+        level:'bldg', value:name
+      };
+    }).sort((a,b)=>b.cnt-a.cnt);
+  } else if(level===2){
+    items = SYSTEMS.map(s=>({
+      label:s, icon:SYS_ICONS[s]||'⚙️', bg:'var(--teal-l)',
+      cnt:sumQty(filtered.filter(a=>a.system_type===s)),
+      bldgs:null, level:'sys', value:s
+    })).filter(x=>x.cnt>0).sort((a,b)=>b.cnt-a.cnt);
+  }
+
+  list.innerHTML = items.length ? items.map(item=>`
+    <div class="drill-item" onclick="drillInto('${esc(item.level)}','${esc(item.value)}','${esc(item.label)}')">
+      <div class="drill-item-inner">
+        <div class="drill-icon" style="background:${item.bg}">${item.icon}</div>
+        <div class="drill-info">
+          <div class="drill-name">${esc(item.label)}</div>
+          <div class="drill-sub">${item.bldgs!==null?item.bldgs+' مبنى · ':''}${item.cnt} وحدة${item.broken?` · <span style="color:var(--red)">${item.broken} معطلة</span>`:''}</div>
+        </div>
+        <div class="drill-badges">
+          <span class="badge bb">${item.cnt}</span>
+          <span style="font-size:16px;color:var(--border)">›</span>
+        </div>
+      </div>
+    </div>`).join('') : `<div class="empty"><div class="ei">🔍</div><p>لا توجد بيانات</p></div>`;
+}
+
+function drillInto(level, value, label){
+  drillPath.push({level, value, label});
+  renderDrillLevel();
+}
+
+function drillBack(idx){
+  if(idx===-1) drillPath=[];
+  else drillPath=drillPath.slice(0,idx+1);
+  renderDrillLevel();
+}
+
+function showDrillResult(filtered){
+  const result=document.getElementById('drill-result');
+  const total=sumQty(filtered);
+  const ok=sumQty(filtered.filter(a=>a.condition==='يعمل بكفاءة'));
+  const broken=sumQty(filtered.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition)));
+  const outside=sumQty(filtered.filter(a=>a.contract_coverage==='خارج العقد'));
+  const path=drillPath.map(p=>p.label).join(' › ');
+
+  document.getElementById('dr-title').textContent = drillPath[drillPath.length-1]?.label || 'النتيجة';
+  document.getElementById('dr-body').innerHTML=`
+    <div class="detail-row"><div class="detail-lbl">المسار</div><div class="detail-val" style="font-size:12px;color:var(--text2)">${esc(path)}</div></div>
+    <div class="detail-row"><div class="detail-lbl">إجمالي الوحدات</div><div class="detail-val"><strong style="font-size:18px;color:var(--blue)">${total}</strong></div></div>
+    <div class="detail-row"><div class="detail-lbl">يعمل بكفاءة</div><div class="detail-val"><span class="badge bg">${ok}</span></div></div>
+    <div class="detail-row"><div class="detail-lbl">معطلة / متوقفة</div><div class="detail-val"><span class="badge br">${broken}</span></div></div>
+    <div class="detail-row"><div class="detail-lbl">خارج العقد</div><div class="detail-val"><span class="badge ba">${outside}</span></div></div>
+    <div style="margin-top:12px">${buildDonut([
+      {label:'يعمل بكفاءة',val:ok,color:'#15803d'},
+      {label:'معطل/متوقف',val:broken,color:'#b91c1c'},
+      {label:'خارج العقد',val:outside,color:'#b45309'},
+    ].filter(x=>x.val>0))}</div>`;
+
+  // Asset list
+  document.getElementById('drill-asset-list').innerHTML=filtered.slice(0,100).map(a=>`
+    <div class="asset-item" onclick="openAsset(${a.id})">
+      <div class="asset-header">
+        <div class="asset-sys-icon">${SYS_ICONS[a.system_type]||'⚙️'}</div>
+        <div class="asset-info">
+          <div class="asset-name">${esc(a.equipment_name)}</div>
+          <div class="asset-bldg">${esc(a.building_name||'')} · ${esc(a.brand||'—')}</div>
+        </div>
+        <span class="badge ${COND_BADGE[a.condition]||'bx'}" style="flex-shrink:0"><span class="status-dot ${COND_DOT[a.condition]||'s-x'}"></span>${esc(a.condition)}</span>
+      </div>
+      <div class="asset-footer">
+        <span class="badge ${a.contract_coverage==='داخل العقد'?'bg':'br'}">${esc(a.contract_coverage||'—')}</span>
+        <span class="badge bx">العدد: ${a.quantity||1}</span>
+      </div></div>`).join('');
+
+  result.style.display='block';
+  document.getElementById('drill-list').innerHTML='';
+}
+
+function drillPrint(){
+  const filtered = getDrillFiltered();
+  const path = drillPath.map(p=>p.label).join(' › ');
+  const rows = filtered.map((a,i)=>`<tr>
+    <td>${i+1}</td><td>${a.building_name||'—'}</td><td>${a.governorate||'—'}</td>
+    <td>${a.system_type||'—'}</td><td>${a.equipment_name||'—'}</td>
+    <td>${a.brand||'—'}</td><td>${a.condition||'—'}</td><td style="text-align:center;font-weight:bold">${a.quantity||1}</td>
+  </tr>`).join('');
+  const win=window.open('','_blank','width=900,height=700');
+  win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+  <title>نتيجة الحفر — ${path}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+  <style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:'Tajawal',Arial,sans-serif;direction:rtl;padding:20px;color:#1e293b;font-size:13px}
+  .hdr{text-align:center;margin-bottom:20px;border-bottom:2px solid #0a1628;padding-bottom:12px}
+  .hdr h1{font-size:18px;color:#0a1628;margin-bottom:4px}.hdr p{font-size:12px;color:#64748b}
+  .path{font-size:11px;color:#64748b;margin-bottom:14px;background:#f1f5f9;padding:6px 12px;border-radius:6px}
+  table{width:100%;border-collapse:collapse;margin-top:10px}
+  thead th{background:#0a1628;color:#fff;padding:8px 10px;font-size:12px;text-align:right}
+  tbody tr:nth-child(even){background:#f8fafd}
+  tbody td{padding:7px 10px;border-bottom:1px solid #e2e8f0;font-size:12px}
+  .footer{margin-top:16px;font-size:11px;color:#94a3b8;text-align:center}
+  @media print{button{display:none!important}}</style></head>
+  <body><div class="hdr"><h1>وزارة العدل — إدارة خدمات المحاكم</h1><p>بيان المعدات والأنظمة</p></div>
+  <div class="path">📍 ${path}</div>
+  <table><thead><tr><th>م</th><th>المبنى</th><th>المحافظة</th><th>النظام</th><th>المعدة</th><th>الماركة</th><th>الحالة</th><th>العدد</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <div class="footer">تاريخ الطباعة: ${new Date().toLocaleDateString('ar-KW')} — ${new Date().toLocaleTimeString('ar-KW')}</div>
+  <br><div style="text-align:center"><button onclick="window.print()" style="background:#0a1628;color:#c8a84b;border:none;padding:8px 24px;border-radius:8px;font-size:13px;cursor:pointer">🖨️ طباعة</button></div>
+  </body></html>`);
+  win.document.close(); win.focus();
+}
+
+function drillExportCSV(){
+  const filtered=getDrillFiltered();
+  const path=drillPath.map(p=>p.label).join(' - ');
+  const rows=[['#','المبنى','المحافظة','النظام','المعدة','الماركة','الحالة','التغطية','العدد'],
+    ...filtered.map((a,i)=>[i+1,a.building_name,a.governorate,a.system_type,a.equipment_name,a.brand,a.condition,a.contract_coverage,a.quantity||1])];
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const el=document.createElement('a');
+  el.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  el.download='حفر_'+path.replace(/ /g,'_')+'_'+today()+'.csv';
+  el.click();
+  toast('✅ تم تصدير البيانات');
+}
+
+function getDrillFiltered(){
+  let filtered=[...myAssets()];
+  for(const p of drillPath){
+    if(p.level==='gov') filtered=filtered.filter(a=>a.governorate===p.value);
+    if(p.level==='bldg'){ const bId=allBuildings.find(b=>b.name===p.value)?.id; filtered=filtered.filter(a=>a.building_id===bId); }
+    if(p.level==='sys') filtered=filtered.filter(a=>a.system_type===p.value);
+  }
+  return filtered;
+}
+
+// ═══════════════════ EXPORT ═══════════════════
+function exportPDF(){
+  const va = myAssets();
+  const scope = CP?.role==='super_admin'?'جميع المراقبات':(CP?.governorate||'');
+  const rows = va.map((a,i)=>`<tr>
+    <td>${i+1}</td><td>${esc(a.building_name||'—')}</td><td>${esc(a.governorate||'—')}</td>
+    <td>${esc(a.system_type||'—')}</td><td>${esc(a.equipment_name||'—')}</td>
+    <td>${esc(a.brand||'—')}</td><td>${esc(a.condition||'—')}</td>
+    <td>${esc(a.contract_coverage||'—')}</td><td style="text-align:center;font-weight:bold">${a.quantity||1}</td>
+  </tr>`).join('');
+  const broken=va.filter(a=>['معطل','متوقف مؤقتاً'].includes(a.condition));
+  const outside=va.filter(a=>a.contract_coverage==='خارج العقد');
+  const win=window.open('','_blank','width=1000,height=750');
+  win.document.write(`<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8">
+  <title>تقرير المعدات — ${scope}</title>
+  <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>*{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Tajawal',Arial,sans-serif;direction:rtl;padding:20px;color:#1e293b;font-size:12px}
+  .hdr{text-align:center;margin-bottom:20px;border-bottom:3px solid #0a1628;padding-bottom:14px}
+  .hdr h1{font-size:20px;color:#0a1628;font-weight:800;margin-bottom:4px}
+  .hdr p{font-size:12px;color:#64748b}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+  .kpi{background:#f8fafd;border-radius:8px;padding:12px;text-align:center;border-top:3px solid #1e40af}
+  .kpi-val{font-size:22px;font-weight:800;color:#1e40af}.kpi-lbl{font-size:11px;color:#64748b;margin-top:2px}
+  table{width:100%;border-collapse:collapse}
+  thead th{background:#0a1628;color:#fff;padding:8px 10px;font-size:11px;text-align:right;white-space:nowrap}
+  tbody tr:nth-child(even){background:#f8fafd}
+  tbody td{padding:6px 10px;border-bottom:1px solid #e2e8f0;font-size:11px;white-space:nowrap}
+  .footer{margin-top:16px;font-size:11px;color:#94a3b8;text-align:center;border-top:1px solid #e2e8f0;padding-top:10px}
+  @media print{button{display:none!important}body{padding:10px}}</style></head>
+  <body>
+  <div class="hdr"><h1>وزارة العدل — إدارة خدمات المحاكم</h1><p>تقرير بيان المعدات والأنظمة — ${esc(scope)} — ${new Date().toLocaleDateString('ar-KW')}</p></div>
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-val">${myBuildings().length}</div><div class="kpi-lbl">🏢 المباني</div></div>
+    <div class="kpi" style="border-top-color:#15803d"><div class="kpi-val" style="color:#15803d">${sumQty(va)}</div><div class="kpi-lbl">⚙️ إجمالي المعدات</div></div>
+    <div class="kpi" style="border-top-color:#b91c1c"><div class="kpi-val" style="color:#b91c1c">${sumQty(broken)}</div><div class="kpi-lbl">🔴 معطلة / متوقفة</div></div>
+    <div class="kpi" style="border-top-color:#b45309"><div class="kpi-val" style="color:#b45309">${sumQty(outside)}</div><div class="kpi-lbl">📋 خارج العقد</div></div>
+  </div>
+  <table><thead><tr><th>م</th><th>المبنى</th><th>المحافظة</th><th>النظام</th><th>المعدة</th><th>الماركة</th><th>الحالة</th><th>التغطية</th><th>العدد</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <div class="footer">تاريخ الطباعة: ${new Date().toLocaleDateString('ar-KW')} ${new Date().toLocaleTimeString('ar-KW')} — إجمالي: ${va.length} سجل</div>
+  <br><div style="text-align:center"><button onclick="window.print()" style="background:#0a1628;color:#c8a84b;border:none;padding:10px 28px;border-radius:8px;font-size:14px;font-family:Tajawal,Arial;cursor:pointer;font-weight:700">🖨️ طباعة / حفظ PDF</button></div>
+  </body></html>`);
+  win.document.close(); win.focus();
+  toast('✅ فُتح التقرير — استخدم طباعة المتصفح');
+}
+
+function exportCSV(){
+  const va=myAssets();
+  const rows=[['#','المبنى','المحافظة','المراقبة','النظام','المعدة','الماركة','النوع','العدد','سنة الصنع','الوكيل','هاتف الوكيل','التغطية','الحالة'],
+    ...va.map(a=>[a.id,a.building_name,a.governorate,a.supervision,a.system_type,a.equipment_name,a.brand,a.model,a.quantity,a.manufacture_year,a.agent_name,a.agent_phone,a.contract_coverage,a.condition])];
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${(v||'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  const scope = CP?.role==='super_admin' ? 'كل_المراقبات' : (CP?.governorate||'المراقبة').replace(/ /g,'_');
+  const a=document.createElement('a');
+  a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+  a.download='كشف_المعدات_'+scope+'_'+today()+'.csv';
+  a.click();
+  toast('✅ تم تصدير '+va.length+' معدة — '+scope);
+}
+
+// ═══════════════════ UI HELPERS ═══════════════════
+function openModal(id){ document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id){
+  const addForms = ['modal-add-asset','modal-add-bldg','modal-log'];
+  if(addForms.includes(id)){
+    const modal = document.getElementById(id);
+    const inputs = modal.querySelectorAll('input[type=text],input[type=number],textarea');
+    const hasData = Array.from(inputs).some(i=>i.value.trim()!=='');
+    if(hasData){
+      showConfirm('إلغاء الإدخال','ستُفقد البيانات المُدخلة. هل تريد الإغلاق؟',()=>{
+        modal.classList.add('hidden');
+        modal.querySelectorAll('input,textarea').forEach(i=>i.value='');
+      });
+      return;
+    }
+  }
+  document.getElementById(id).classList.add('hidden');
+}
+function switchTab(el,panelId){
+  const container=el.closest('.tabs').parentElement;
+  container.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  container.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById(panelId).classList.add('active');
+}
+function toast(msg,type='ok'){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='show '+type;
+  setTimeout(()=>t.className='',3000);
+}
+function showConfirm(title,msg,cb){
+  document.getElementById('conf-title').textContent=title;
+  document.getElementById('conf-msg').textContent=msg;
+  document.getElementById('conf-ok').onclick=()=>{closeModal('modal-confirm');cb();};
+  openModal('modal-confirm');
+}
+function esc(s){
+  const d=document.createElement('div');
+  d.textContent=String(s||'');
+  return d.innerHTML;
+}
+</script>
+</body>
+</html>
